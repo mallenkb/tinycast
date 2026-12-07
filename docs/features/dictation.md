@@ -16,11 +16,23 @@ with unmeasured models last. Benchmark figures are external measurements, with t
 row help, and hovering over a description shows the supported languages. Parakeet V2 and Qwen 1.7B
 stay behind Show more until one is downloaded or in use. Click a downloaded row, or Apple Dictation,
 to use it. Each downloaded row's ··· menu has Show in Finder and Remove…, which asks in the list
-before deleting and stays disabled for the model in use. Unified uses rolling batch preview, not streaming. Cohere Q8
-uses a separate Core ML encoder-decoder pipeline and 14 selectable languages, with English as its default.
+before deleting and stays disabled for the model in use.
+
+tstt Tiny (14 MB) and Accurate (117 MB) recognize English locally on the CPU. Tiny uses NVIDIA
+Conformer CTC Small and returns lowercase text. Accurate uses Parakeet TDT-CTC 110M with the TDT
+decoder and can include punctuation. The helper memory-maps the selected weights and uses two
+threads for both rolling previews and final text. For longer inputs, tstt splits at low-energy
+pauses into windows of up to 20 seconds. The picker cites SPE Labs' single-thread M2 throughput
+and LibriSpeech test-clean error rates. The downloads come from a pinned GitHub release with
+the size and SHA-256 of each file recorded in `DictationModel`.
+
+Cohere Transcribe 2 Nano Q8 uses a 504 MB GGUF download. The dictation helper loads it once
+through CrispASR and ggml for both rolling previews and final transcription. The model runs locally
+with Metal and returns the original wording for Tinycast's cleanup pass. It skips audio that fails
+the speech level check because silent input can produce plausible sentences. Both Cohere models
+offer 14 languages and default to English. The older Cohere Transcribe Q8 uses Core ML.
 Its fixed 35-second batch encoder does not provide live preview. A window that fills the decoder's
-cache keeps the text it produced. Its six-token repetition ban covers only generated text. Cohere Q4 requires a separate GGUF
-speech runtime and remains unavailable.
+cache keeps the text it produced. Its six-token repetition ban covers only generated text.
 Qwen models remain available. Apple Dictation uses speech assets managed by macOS.
 After microphone access is granted, enabling Dictation offers the missing recommended downloads for
 the selected engines. On the defaults, Ultra transcribes speech and Emberon-2 is optional for Smart
@@ -28,8 +40,8 @@ cleanup. The setup lets you download both, download Ultra alone, or decide later
 Model downloads show progress and cancellation within their row; onboarding also shows progress on
 the main Dictation settings page.
 
-Parakeet and Qwen use Core ML and Accelerate. Unified uses a separate RNNT decoder and offline 15-second windows; its live preview uses the existing rolling batch preview. Each family has its own adapter inside the bundled
-helper, and variants share their family's implementation.
+Parakeet and Qwen use Core ML and Accelerate. Unified uses a separate RNNT decoder and offline
+15-second windows. Like Nano, it previews speech by decoding overlapping windows.
 Parakeet variants declare their encoder, joint model, blank token and compute units in
 `DictationModel` alongside the pinned download metadata. V3 uses FluidInference's re-quantized
 `Encoder_v2` and V2 uses `JointDecision` with blank token 1024. Phonon-2 selects the encoder's
@@ -162,13 +174,20 @@ models use CPU/Neural Engine.
   separately opt-in and shows recent words beside the pill. Apple Dictation streams audio to one
   recognition session and displays partial results as they arrive. Stopping flushes the remaining
   audio and finalizes that session. If the stream fails, the full recording is still available for
-  a fresh Apple Dictation pass. Parakeet and Qwen use overlapping five-second audio windows and aim
-  to start requests at least 350 ms and 500 ms apart, respectively. One request runs at a time.
+  a fresh Apple Dictation pass. Parakeet, tstt, Nano and Qwen use overlapping five-second audio windows.
+  Parakeet Ultra, Nano and both tstt models check the first 700 ms for speech above the background level.
+  Ultra and Nano look for 300 ms of speech and both tstt models look for 360 ms. If there's too little
+  speech, Ultra and Nano check again around 900 ms, tstt Accurate at 950 ms and tstt Tiny at 1 second.
+  An early preview needs at least two whitespace-separated words. For a shorter result or
+  uncertain audio, Nano retries around 1.05 seconds and Ultra and both tstt models around 1.15 seconds.
+  At that point a single word can appear. Stopping always bypasses this wait.
+  After startup, Nano, tstt and Parakeet space requests at least 350 ms apart and Qwen uses 500 ms.
+  Only one request runs at a time.
   A request is skipped when the audio since the previous one stays near the recording's noise floor
   and a request has already covered the end of speech. After three unchanged results the interval
   doubles, and after six it triples, until the text changes. Five-second windows stay because
-  the decoders' cost grows with the audio, even though the encoders pad to 15 seconds.
-  For Parakeet and Qwen, the recognition loop also looks for a pause of at least 600 milliseconds
+  the decoders' cost grows with the audio.
+  For Parakeet, tstt, Nano and Qwen, the recognition loop also looks for a pause of at least 600 milliseconds
   from 10 seconds into each segment. A pause is quiet relative to the tenth-percentile frame level
   of the last 30 seconds, never below the original absolute threshold. Without a pause by 30 seconds,
   it cuts at the quietest 200 ms of the last three seconds. A cut rejected for an unfinished
@@ -325,7 +344,8 @@ Cohere's mel features against a scalar reference and its repetition ban without 
 exercises framed IPC, worker reuse/switching, removal, cancellation, dropped previews and segments
 that keep the helper, and broken pipes with a fixture.
 An in-process URLProtocol fixture checks byte progress before the first file completes, combined
-progress and atomic installation for both families, including cancellation, stale staging cleanup
+progress and atomic installation for Parakeet, Qwen and Nano, rejection of truncated tstt weights,
+cancellation, stale staging cleanup
 and competing downloads on shared or independent cache roots, without sockets or timed waits.
 
 Also exercise all real models, short and long recordings, downloads/removal, initial microphone
@@ -338,7 +358,10 @@ source licences must be reviewed before distribution; swapping one requires real
 For reproducible real-model measurements, build Debug, install the models through Settings, then run:
 
 ```sh
-./Scripts/benchmark-dictation.sh /path/to/sample.wav
+./Scripts/benchmark-dictation.sh /path/to/sample.wav "" "" tstt-tiny
+./Scripts/benchmark-dictation.sh /path/to/sample.wav "" "" tstt-accurate
+./Scripts/benchmark-dictation.sh /path/to/sample.wav "" "" cohere-nano
+./Scripts/benchmark-dictation.sh /path/to/sample.wav "" "" ultra
 ```
 
 The optional tool converts the supplied audio to mono 16 kHz and launches the built helper directly,

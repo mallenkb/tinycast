@@ -1,0 +1,20 @@
+tstt models: attribution and licence
+====================================
+
+tiny.q8.tstt and accurate.q8.tstt are converted (int8-quantized) versions of NVIDIA's NeMo speech recognition
+checkpoints. The models are NVIDIA's work; tstt only converts and runs them.
+
+  tiny.q8.tstt      nvidia/stt_en_conformer_ctc_small
+                    https://huggingface.co/nvidia/stt_en_conformer_ctc_small
+  accurate.q8.tstt  nvidia/parakeet-tdt_ctc-110m
+                    https://huggingface.co/nvidia/parakeet-tdt_ctc-110m
+
+Both checkpoints are published by NVIDIA under the Creative Commons Attribution 4.0 International licence
+(CC-BY-4.0), https://creativecommons.org/licenses/by/4.0/ , as stated on their model cards.
+
+Changes made: the weights were converted to the .tstt format with tools/convert.py of
+https://github.com/spelabs-ai/tstt (layer norms folded into the following linear layers, weights quantized to int8
+per output channel). The conversion changes the outputs slightly (see docs/MODELS.md in that repository for the
+measured word error rates). NVIDIA does not endorse tstt.
+
+If you redistribute these files, keep this notice with them.

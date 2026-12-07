@@ -886,7 +886,7 @@ final class DictationCoordinator {
     private static let maximumSegmentFailures = 3
 
     private func startRecognition(model: DictationModel, language: String?) {
-        guard !model.isCohere else { return }
+        guard model.supportsLivePreview else { return }
         let current = token
         let isEnglish = englishOverride(model: model, language: language)
         let cadence = Duration.milliseconds(model.isQwen ? 500 : 350)
@@ -898,7 +898,14 @@ final class DictationCoordinator {
             var hadPreview = settings.dictationLivePreview
             var failures = 0
             var preview = DictationPreviewPacing()
-            var nextRequest = ContinuousClock.now + .milliseconds(350)
+            var startup: DictationPreviewStart? = switch model {
+            case .ultra: .ultra
+            case .cohereNano: .nano
+            case .tsttTiny: .tsttTiny
+            case .tsttAccurate: .tsttAccurate
+            default: nil
+            }
+            var nextRequest = ContinuousClock.now + (startup?.firstCheck ?? .milliseconds(350))
             while token == current, phase == .listening, !Task.isCancelled {
                 let deadline = nextRequest
                 let delay = Task { try await Task.sleep(until: deadline, clock: .continuous) }
@@ -947,13 +954,23 @@ final class DictationCoordinator {
                 do {
                     let samples = await capture.recentSamples(seconds: Self.previewSeconds)
                     guard token == current, phase == .listening else { break }
+                    if let delay = startup?.retryDelay(for: samples) {
+                        nextRequest = .now + delay
+                        continue
+                    }
                     guard samples.count >= DictationWire.sampleRate / 4 else { continue }
                     guard preview.shouldRequest(samples, at: .now) else { continue }
+                    let requested = ContinuousClock.now
                     let text = try await models.transcribe(
                         samples, model: model, language: language, purpose: .preview).text
                     guard token == current, phase == .listening, !Task.isCancelled else { break }
                     guard settings.dictationLivePreview else { continue }
                     failures = 0
+                    if let delay = startup?.retryDelay(after: text, sampleCount: samples.count) {
+                        nextRequest = requested + delay
+                        continue
+                    }
+                    startup = nil
                     preview.received(text)
                     receivePreview(text, cumulative: false, isEnglish: isEnglish)
                 } catch {

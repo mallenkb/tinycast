@@ -1,6 +1,12 @@
 import Foundation
 
 enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
+    struct TSTTWeights: Sendable {
+        let filename: String
+        let bytes: Int64
+        let sha256: String
+    }
+
     struct ParakeetConfiguration: Sendable {
         let encoder: String
         let encoderFunction: String?
@@ -10,6 +16,7 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
     }
     enum Family: String, CaseIterable, Identifiable {
         case parakeet = "Parakeet", fluidSpeech = "Fluid Speech", qwen = "Qwen", cohere = "Cohere"
+        case tstt = "tstt"
         var id: Self { self }
         var defaultModel: DictationModel {
             switch self {
@@ -17,11 +24,12 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
             case .fluidSpeech: .fluidMini
             case .qwen: .qwenSmall
             case .cohere: .cohereQ8
+            case .tstt: .tsttAccurate
             }
         }
         var summary: String {
             switch self {
-            case .parakeet, .fluidSpeech: String(localized: "Fast and memory-efficient")
+            case .parakeet, .fluidSpeech, .tstt: String(localized: "Fast and memory-efficient")
             case .qwen: String(localized: "More languages, but slower")
             case .cohere: String(localized: "Higher accuracy, more memory.")
             }
@@ -37,7 +45,10 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
     case v2
     case qwenSmall = "qwen-0.6b"
     case qwenLarge = "qwen-1.7b"
+    case cohereNano = "cohere-nano"
     case cohereQ8 = "cohere-q8"
+    case tsttTiny = "tstt-tiny"
+    case tsttAccurate = "tstt-accurate"
 
     var id: Self { self }
     var title: String { "\(family.rawValue) · \(variantTitle)" }
@@ -53,7 +64,10 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .phonon2: "Phonon-2"
         case .qwenSmall: "0.6B"
         case .qwenLarge: "1.7B"
+        case .cohereNano: "Transcribe 2 Nano Q8"
         case .cohereQ8: "Transcribe Q8"
+        case .tsttTiny: "Tiny"
+        case .tsttAccurate: "Accurate"
         }
     }
 
@@ -62,8 +76,8 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .unified: String(localized: "Most accurate fast model. English only.")
         case .ultra: String(localized: "Best balance for 25 languages.")
         case .v3: String(localized: "25 languages. Ultra replaces it.")
-        case .fluidMini: String(localized: "Smallest English model.")
-        case .fluidPro, .phonon2: coverage
+        case .tsttTiny: String(localized: "Smallest English model.")
+        case .fluidMini, .fluidPro, .phonon2, .cohereNano, .tsttAccurate: coverage
         case .redux: String(localized: "Smallest download for 25 languages.")
         case .cohereQ8: String(localized: "Most accurate. Slow, with no live preview.")
         case .qwenSmall: String(localized: "30 languages and 22 Chinese dialects.")
@@ -77,11 +91,13 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .ultra, .redux, .v3, .v2, .phonon2, .unified: .parakeet
         case .fluidMini, .fluidPro: .fluidSpeech
         case .qwenSmall, .qwenLarge: .qwen
-        case .cohereQ8: .cohere
+        case .cohereNano, .cohereQ8: .cohere
+        case .tsttTiny, .tsttAccurate: .tstt
         }
     }
     var isQwen: Bool { family == .qwen }
-    var isCohere: Bool { self == .cohereQ8 }
+    var isCohere: Bool { family == .cohere }
+    var supportsLivePreview: Bool { self != .cohereQ8 }
     var parakeetConfiguration: ParakeetConfiguration? {
         switch self {
         case .ultra, .redux:
@@ -104,21 +120,21 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
             .init(
                 encoder: "Encoder", encoderFunction: "enc_15000ms", joint: "JointDecisionv3",
                 blankToken: 8192, encoderUsesGPU: false)
-        case .qwenSmall, .qwenLarge, .unified, .cohereQ8: nil
+        case .qwenSmall, .qwenLarge, .unified, .cohereNano, .cohereQ8, .tsttTiny, .tsttAccurate: nil
         }
     }
     var isEnglishOnly: Bool {
         switch self {
-        case .fluidMini, .v2, .phonon2, .unified: true
+        case .fluidMini, .v2, .phonon2, .unified, .tsttTiny, .tsttAccurate: true
         default: false
         }
     }
     var coverage: String {
         switch self {
         case .fluidPro, .ultra, .redux, .v3: String(localized: "25 languages")
-        case .fluidMini, .v2, .phonon2, .unified: String(localized: "English only")
+        case .fluidMini, .v2, .phonon2, .unified, .tsttTiny, .tsttAccurate: String(localized: "English only")
         case .qwenSmall, .qwenLarge: String(localized: "30 languages and 22 Chinese dialects")
-        case .cohereQ8: String(localized: "14 languages")
+        case .cohereNano, .cohereQ8: String(localized: "14 languages")
         }
     }
     var folderName: String { family == .parakeet ? "parakeet-\(rawValue)" : rawValue }
@@ -134,12 +150,33 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .phonon2: 378
         case .qwenSmall: 940
         case .qwenLarge: 2352
+        case .cohereNano: 504
         case .cohereQ8: 2190
+        case .tsttTiny: 14
+        case .tsttAccurate: 117
+        }
+    }
+
+    static let nanoWeights = "cohere-transcribe-2-nano-q8_0.gguf"
+
+    var tsttWeights: TSTTWeights? {
+        switch self {
+        case .tsttTiny:
+            .init(
+                filename: "tiny.q8.tstt", bytes: 13_939_686,
+                sha256: "780722eb868f312ee1725bcd627de8b97627b54db12c932839c42935a83ad3fb")
+        case .tsttAccurate:
+            .init(
+                filename: "accurate.q8.tstt", bytes: 116_518_407,
+                sha256: "2a817b96d9c9e134d413fbab0d6815bc95dd320a9bafb75f8d03434f04bfbc70")
+        default: nil
         }
     }
 
     var components: Set<String> {
-        if isCohere {
+        if let tsttWeights { return [tsttWeights.filename] }
+        if self == .cohereNano { return [Self.nanoWeights] }
+        if self == .cohereQ8 {
             return ["q8/cohere_encoder.mlmodelc", "q8/cohere_decoder_cache_external_v3.mlmodelc", "vocab.json"]
         }
         if isQwen { return ["encoder.mlmodelc", "decoder.mlmodelc", "embedding.mlmodelc", "config.json"] }
@@ -166,7 +203,9 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .fluidMini, .fluidPro: "FluidVoice-Labs/\(rawValue)-coreml"
         case .qwenSmall: "UniMocha/Qwen3-ASR-0.6B-CoreML-INT8"
         case .qwenLarge: "UniMocha/Qwen3-ASR-1.7B-CoreML-INT8"
+        case .cohereNano: "cstr/cohere-transcribe-2.0-nano-GGUF"
         case .cohereQ8: "FluidInference/cohere-transcribe-03-2026-coreml"
+        case .tsttTiny, .tsttAccurate: "spelabs-ai/tstt"
         }
     }
 
@@ -182,7 +221,9 @@ enum DictationModel: String, CaseIterable, Identifiable, Codable, Sendable {
         case .phonon2: "1702fc22e76f203d5ca464cd5d3ef130a45ce2c0"
         case .qwenSmall: "27b7a26835d7c2cd1cf774b4c490eb5519ca71a0"
         case .qwenLarge: "06312fbac1383cd22e1000c28b017634e03251a2"
+        case .cohereNano: "9a191d6b52e9f34aeb69411cb801c0ec4931f857"
         case .cohereQ8: "e1ce10d4cae2ca9a8b36cef5786fa3660f070050"
+        case .tsttTiny, .tsttAccurate: "v0.2.0"
         }
     }
 }

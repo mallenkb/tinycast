@@ -103,6 +103,7 @@ struct DictationInferenceTest {
             fatalError("Audio chunks lost, repeated or cut samples outside a pause")
         }
         testPausePolicy()
+        testPreviewStart()
         testCohere()
         print(
             "Dictation scores, tokenizer, Fourier transform, mel features, listening bands, audio chunks,"
@@ -121,6 +122,56 @@ struct DictationInferenceTest {
         (0..<count).map { index in
             let time = Float(index + offset) / 16_000
             return level * sin(2 * .pi * 220 * time) * (0.6 + 0.4 * sin(2 * .pi * 3 * time))
+        }
+    }
+
+    private static func testPreviewStart() {
+        var seed: UInt64 = 13
+        let frame = DictationPausePolicy.frameSamples
+        let room = noise(35 * frame, level: 0.008, seed: &seed)
+        let clear = Array(room.prefix(20 * frame)) + speech(15 * frame, level: 0.2)
+        let late = Array(room.prefix(30 * frame)) + speech(5 * frame, level: 0.2)
+        let nano = DictationPreviewStart.nano
+        precondition(nano.firstCheck == .milliseconds(700))
+        precondition(nano.retryDelay(for: []) == .milliseconds(700))
+        precondition(nano.retryDelay(for: room) == .milliseconds(200))
+        precondition(nano.retryDelay(for: clear) == nil)
+        precondition(nano.retryDelay(for: late) == .milliseconds(200))
+        precondition(nano.retryDelay(for: late + speech(10 * frame, level: 0.2)) == nil)
+        precondition(nano.retryDelay(for: [Float](repeating: 0, count: 45 * frame)) == .milliseconds(150))
+        precondition(nano.retryDelay(for: [Float](repeating: 0, count: 50 * frame)) == nil)
+        precondition(nano.retryDelay(after: "", sampleCount: 35 * frame) == .milliseconds(350))
+        precondition(nano.retryDelay(after: "Okay.", sampleCount: 45 * frame) == .milliseconds(150))
+        precondition(nano.retryDelay(after: "He has.", sampleCount: 35 * frame) == nil)
+        precondition(nano.retryDelay(after: "Okay.", sampleCount: 50 * frame) == nil)
+
+        let ultra = DictationPreviewStart.ultra
+        precondition(ultra.firstCheck == .milliseconds(700))
+        precondition(ultra.retryDelay(for: clear) == nil)
+        precondition(ultra.retryDelay(for: late) == .milliseconds(200))
+        precondition(ultra.retryDelay(for: late + speech(10 * frame, level: 0.2)) == nil)
+        precondition(ultra.retryDelay(for: room + room.prefix(10 * frame)) == .milliseconds(250))
+        precondition(ultra.retryDelay(after: "He has", sampleCount: clear.count) == nil)
+        precondition(ultra.retryDelay(after: "Here", sampleCount: clear.count) == .milliseconds(450))
+        precondition(ultra.retryDelay(after: "", sampleCount: 45 * frame) == .milliseconds(250))
+        precondition(ultra.retryDelay(after: "Here", sampleCount: 55 * frame) == nil)
+
+        let sustained = Array(room.prefix(17 * frame)) + speech(18 * frame, level: 0.2)
+        let tiny = DictationPreviewStart.tsttTiny
+        let accurate = DictationPreviewStart.tsttAccurate
+        precondition(tiny.retryDelay(for: clear) == .milliseconds(300))
+        precondition(accurate.retryDelay(for: clear) == .milliseconds(250))
+        precondition(tiny.retryDelay(for: room + room.prefix(15 * frame)) == .milliseconds(150))
+        precondition(accurate.retryDelay(for: room + room.prefix(12 * frame)) == .milliseconds(210))
+        for start in [tiny, accurate] {
+            precondition(start.firstCheck == .milliseconds(700))
+            precondition(start.retryDelay(for: []) == .milliseconds(700))
+            precondition(start.retryDelay(for: sustained) == nil)
+            precondition(start.retryDelay(after: "He has", sampleCount: sustained.count) == nil)
+            precondition(start.retryDelay(after: "Here", sampleCount: sustained.count) == .milliseconds(450))
+            precondition(start.retryDelay(after: "", sampleCount: 50 * frame) == .milliseconds(150))
+            precondition(start.retryDelay(after: "Here", sampleCount: 55 * frame) == nil)
+            precondition(start.retryDelay(for: [Float](repeating: 0, count: 55 * frame)) == nil)
         }
     }
 

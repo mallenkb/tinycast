@@ -63,8 +63,7 @@ enum DictationPausePolicy {
             resume: forcedLimit)
     }
 
-    /// The tenth-percentile frame level, or zero when there are too few frames to judge.
-    static func noiseFloor(_ samples: ArraySlice<Float>) -> Float {
+    static func frameLevels(_ samples: ArraySlice<Float>) -> [Float] {
         var levels = [Float]()
         levels.reserveCapacity(samples.count / frameSamples)
         var index = samples.startIndex
@@ -72,6 +71,12 @@ enum DictationPausePolicy {
             levels.append(rms(samples[index..<(index + frameSamples)]))
             index += frameSamples
         }
+        return levels
+    }
+
+    /// The tenth-percentile frame level, or zero when there are too few frames to judge.
+    static func noiseFloor(_ samples: ArraySlice<Float>) -> Float {
+        var levels = frameLevels(samples)
         guard levels.count >= 50 else { return 0 }
         levels.sort()
         return levels[levels.count / 10]

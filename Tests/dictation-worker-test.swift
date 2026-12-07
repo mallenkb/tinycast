@@ -160,7 +160,7 @@ struct DictationWorkerTest {
     }
 
     private static func testDownload(root: URL) async throws {
-        let models: [DictationModel] = [.redux, .qwenSmall]
+        let models: [DictationModel] = [.redux, .qwenSmall, .cohereNano]
         let base = URL(string: "https://dictation.test/")!
         let manager = FileManager.default
         let stale = root.appending(path: ".\(UUID())")
@@ -245,10 +245,20 @@ struct DictationWorkerTest {
             guard progress.first?.received == 0, progress.last?.received == expected,
                 progress.allSatisfy({ $0.total == expected && $0.received <= expected }),
                 zip(progress, progress.dropFirst()).allSatisfy({ $0.received <= $1.received }),
-                progress.contains(where: { $0.received > 0 && $0.received < expected })
+                model.requiredFiles.count == 1 || progress.contains(where: { $0.received > 0 && $0.received < expected })
             else {
-                fatalError("Combined download progress is incorrect")
+                fatalError("Incorrect download progress for \(model.rawValue): \(progress)")
             }
+            let directory = root.appending(path: model.folderName)
+            precondition(model.requiredFiles.allSatisfy { manager.fileExists(atPath: directory.appending(path: $0).path) })
+        }
+        for model in [DictationModel.tsttTiny, .tsttAccurate] {
+            do {
+                try await DictationModelDownloader.download(
+                    model, destination: root.appending(path: model.folderName),
+                    baseURL: base, protocolClasses: [DownloadFixture.self])
+                fatalError("Truncated tstt weights installed")
+            } catch let error as URLError where error.code == .badServerResponse {}
         }
         DownloadFixture.state.withLock { $0.corrupt = true }
         do {
@@ -304,11 +314,16 @@ private final class DownloadFixture: URLProtocol, @unchecked Sendable {
 
     override func startLoading() {
         guard let url = request.url else { return }
+        if url.path.contains("/spelabs-ai/") {
+            precondition(["tiny", "accurate"].contains {
+                url.path == "/spelabs-ai/tstt/releases/download/v0.2.0/\($0).q8.tstt"
+            })
+        }
         let response = HTTPURLResponse(url: url, statusCode: 200, httpVersion: nil, headerFields: nil)!
         client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
         if url.path.contains("/tree/") {
             let checksum = SHA256.hash(data: Self.content).map { String(format: "%02x", $0) }.joined()
-            let files = [DictationModel.redux, .qwenSmall].reduce(into: Set<String>()) {
+            let files = [DictationModel.redux, .qwenSmall, .cohereNano].reduce(into: Set<String>()) {
                 $0.formUnion($1.requiredFiles)
             }.sorted().map { name in
                 [

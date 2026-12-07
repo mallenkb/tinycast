@@ -221,11 +221,30 @@ targets:
       - Tinycast/Features/Dictation/Model/DictationModel.swift
       - Tinycast/Features/Dictation/Model/DictationAudioChunks.swift
       - Tinycast/Features/Dictation/Model/DictationLanguage.swift
+      - Tinycast/Features/Dictation/Model/DictationPausePolicy.swift
       - Tinycast/Features/Dictation/Model/DictationRecognition.swift
       - Tinycast/Features/Dictation/Service/DictationWire.swift
       - Tinycast/Platform/Signposts.swift
+    preBuildScripts:
+      - name: Build Nano speech runtime
+        script: '"$SRCROOT/Scripts/build-nano-runtime.sh"'
+        inputFiles:
+          - "$(SRCROOT)/Scripts/build-nano-runtime.sh"
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/cohere_v2.h"
+          - "$(DERIVED_FILE_DIR)/libNano.a"
+      - name: Build tstt speech runtime
+        script: '"$SRCROOT/Scripts/build-tstt-runtime.sh"'
+        inputFiles:
+          - "$(SRCROOT)/Scripts/build-tstt-runtime.sh"
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/tstt.h"
+          - "$(DERIVED_FILE_DIR)/libtstt.a"
     settings:
       base:
+        SWIFT_OBJC_BRIDGING_HEADER: Tinycast/Features/Dictation/Helper/DictationBridge.h
+        HEADER_SEARCH_PATHS: '$(inherited) "$(DERIVED_FILE_DIR)"'
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libNano.a" "$(DERIVED_FILE_DIR)/libtstt.a" -lc++ -framework Accelerate -framework Metal -framework MetalKit'
         EXECUTABLE_NAME: "$(DICTATION_EXECUTABLE_NAME)"
         PRODUCT_NAME: "$(DICTATION_EXECUTABLE_NAME)"
         WRAPPER_NAME: "$(DICTATION_EXECUTABLE_NAME).app"

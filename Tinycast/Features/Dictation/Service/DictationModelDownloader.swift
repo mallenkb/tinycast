@@ -14,13 +14,21 @@ enum DictationModelDownloader {
 
     static func download(
         _ model: DictationModel, destination: URL,
-        baseURL: URL = URL(string: "https://huggingface.co/")!,
+        baseURL: URL? = nil,
         protocolClasses: [AnyClass]? = nil,
         onProgress: @escaping @Sendable (Int64, Int64) -> Void = { _, _ in }
     ) async throws {
         let session = makeSession(protocolClasses: protocolClasses)
         defer { session.invalidateAndCancel() }
         try await install(destination: destination, using: session, onProgress: onProgress) {
+            if let weights = model.tsttWeights {
+                let root = baseURL ?? URL(string: "https://github.com/")!
+                let path = "\(model.repository)/releases/download/\(model.revision)/\(weights.filename)"
+                let file = File(
+                    path: weights.filename, type: "file", size: weights.bytes, lfs: .init(oid: weights.sha256))
+                return [(file, root.appending(path: path))]
+            }
+            let baseURL = baseURL ?? URL(string: "https://huggingface.co/")!
             var files = try await manifest(
                 repository: model.repository, revision: model.revision,
                 components: model.components, baseURL: baseURL, using: session)

@@ -121,17 +121,33 @@ struct DictationTest {
         check(DictationLanguage.english.rawValue, "English")
         check(DictationModel.qwenSmall.folderName, "qwen-0.6b")
         check(DictationModel.qwenLarge.folderName, "qwen-1.7b")
+        let nano = DictationModel.cohereNano
+        precondition(nano.isCohere && nano.supportsLivePreview && !DictationModel.cohereQ8.supportsLivePreview)
+        precondition(nano.requiredFiles == ["cohere-transcribe-2-nano-q8_0.gguf"])
+        check(nano.folderName, "cohere-nano")
+        check(DictationModel.tsttTiny.title, "tstt · Tiny")
+        check(DictationModel.tsttAccurate.title, "tstt · Accurate")
         for family in DictationModel.Family.allCases {
             guard DictationModel.allCases.contains(where: { $0.family == family }) else {
                 fatalError("Every engine should expose at least one model")
             }
         }
         for model in DictationModel.allCases {
-            guard !model.components.isEmpty, model.revision.count == 40,
+            guard !model.components.isEmpty,
                 model.requiredFiles.isSuperset(of: model.components)
             else {
                 fatalError("Model installation metadata is incomplete")
             }
+            if model.family == .tstt {
+                guard let weights = model.tsttWeights, model.revision == "v0.2.0",
+                    model.repository == "spelabs-ai/tstt", model.isEnglishOnly, model.supportsLivePreview,
+                    model.requiredFiles == [weights.filename], weights.sha256.count == 64,
+                    weights.sha256.allSatisfy(\.isHexDigit), weights.bytes > 0,
+                    model.folderName == "tstt-" + model.variantTitle.lowercased()
+                else { fatalError("Incomplete tstt release metadata") }
+                continue
+            }
+            precondition(model.revision.count == 40)
             if let configuration = model.parakeetConfiguration {
                 guard model.family == .parakeet || model.family == .fluidSpeech,
                     configuration.blankToken == (model == .v2 ? 1024 : 8192),

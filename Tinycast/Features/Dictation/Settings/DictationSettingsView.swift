@@ -267,7 +267,7 @@ struct DictationSettingsView: View {
         } header: {
             SettingsSectionHeader(.dictationModel)
         } footer: {
-            if !settings.dictationUsesApple && settings.dictationModel.isCohere {
+            if !settings.dictationUsesApple && !settings.dictationModel.supportsLivePreview {
                 Text("Live preview is not available for this model.")
             }
         }
@@ -378,7 +378,8 @@ struct DictationSettingsView: View {
     }
 
     private static let listedModels: [DictationModel] = [
-        .ultra, .fluidMini, .fluidPro, .unified, .cohereQ8, .phonon2, .redux, .v3, .qwenSmall, .v2, .qwenLarge
+        .ultra, .cohereNano, .tsttAccurate, .tsttTiny, .fluidMini, .fluidPro, .unified, .cohereQ8, .phonon2, .redux, .v3,
+        .qwenSmall, .v2, .qwenLarge
     ]
     private static let supersededModels: Set<DictationModel> = [.v2, .qwenLarge]
 
@@ -450,7 +451,7 @@ struct DictationSettingsView: View {
                 errors: benchmark.errors ?? String(localized: "Not measured"))
                 .font(.caption).foregroundStyle(.secondary)
                 .help(benchmarkHelp(for: model))
-            liveIndicator(model.isCohere == false)
+            liveIndicator(model.supportsLivePreview)
             Group {
                 if installed {
                     modelMenu(model, inUse: selected)
@@ -466,7 +467,6 @@ struct DictationSettingsView: View {
         .accessibilityAddTraits(installed ? (selected ? [.isButton, .isSelected] : .isButton) : [])
     }
 
-    /// Cohere's fixed 35-second encoder can only transcribe after you stop speaking.
     private func liveIndicator(_ isLive: Bool) -> some View {
         Image(systemName: isLive ? "checkmark" : "minus")
             .font(.caption.weight(isLive ? .semibold : .regular))
@@ -556,7 +556,9 @@ struct DictationSettingsView: View {
         case .phonon2: (159, "2.5")
         case .redux: (84, "2.7")
         case .cohereQ8: (11, "1.5")
-        case .qwenSmall, .qwenLarge: (nil, nil)
+        case .tsttTiny: (189, "3.5")
+        case .tsttAccurate: (78, "2.4")
+        case .cohereNano, .qwenSmall, .qwenLarge: (nil, nil)
         }
     }
 
@@ -570,7 +572,9 @@ struct DictationSettingsView: View {
 
     private func benchmarkHelp(for model: DictationModel?) -> String {
         let source: String
-        if let model, model.family == .fluidSpeech {
+        if let model, model.family == .tstt {
+            source = "https://github.com/\(model.repository)/blob/\(model.revision)/docs/BENCHMARKS.md"
+        } else if let model, model.family == .fluidSpeech || model == .cohereNano {
             source = "https://huggingface.co/\(model.repository)"
         } else if model == .unified {
             source = "https://huggingface.co/FluidInference/parakeet-unified-en-0.6b-coreml"

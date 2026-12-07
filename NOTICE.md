@@ -44,7 +44,18 @@ currency codes, fraction digits, and English names. Unicode License V3 ships wit
 
 ## Dictation model resources
 
-Tinycast uses Apple frameworks for speech recognition. No speech model is bundled with the app.
+Tinycast downloads speech models separately. The dictation helper links the Cohere V2 backend
+from [CrispASR](https://github.com/CrispStrobe/CrispASR) and [ggml](https://github.com/CrispStrobe/ggml).
+Their MIT notice ships in `CrispASR-LICENSE.txt`. The optional [Transcribe 2 Nano Q8](https://huggingface.co/cstr/cohere-transcribe-2.0-nano-GGUF)
+download is cstr's GGUF conversion of [Cohere's model](https://huggingface.co/CohereLabs/cohere-transcribe-2.0-nano)
+under Apache 2.0.
+
+The helper also links [SPE Labs' tstt](https://github.com/spelabs-ai/tstt/tree/v0.2.0) under the MIT
+license. The optional Tiny and Accurate models are SPE Labs' int8 conversions of NVIDIA's
+[Conformer CTC Small](https://huggingface.co/nvidia/stt_en_conformer_ctc_small) and
+[Parakeet TDT-CTC 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) under CC BY 4.0.
+The app includes `tstt-LICENSE.txt` and `tstt-MODELS-LICENSE.txt` with attribution and conversion details.
+
 Optional downloads include NVIDIA Parakeet TDT V2 and V3, Moondream's Parakeet Ultra and Redux,
 Fermion Research's Phonon-2, and Qwen3-ASR (Apache 2.0). Moondream's models and Phonon-2 derive
 from NVIDIA Parakeet V3. Phonon-2 retrains and quantizes those weights for English. NVIDIA's models

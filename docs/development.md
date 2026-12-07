@@ -254,6 +254,21 @@ they have no external source of truth, so `CalcCurrency.crypto` is hand-written,
 the set of symbols the fetch asks for. Re-run the script when a currency is added or retired; nothing
 breaks in the meantime, since an unquoted code just reports "no exchange rate".
 
+### Nano speech recognition
+
+The DictationHelper target runs `Scripts/build-nano-runtime.sh`. The first build requires CMake
+and network access to fetch the pinned CrispASR and ggml sources. The script checks both SHA-256
+digests, builds the Cohere V2 backend with embedded Metal shaders and links it into the helper.
+Xcode caches the sources and per-architecture builds in the target's intermediates directory.
+The Nano Q8 weights are a separate download in Dictation settings.
+
+### tstt speech recognition
+
+`Scripts/build-tstt-runtime.sh` verifies a pinned SPE Labs source archive and uses the upstream
+Makefile to compile the static C library for each target architecture. The first build needs
+network access. `DictationBridge.h` exposes the tstt and Nano headers to DictationHelper.
+Only the helper links the libraries. The app downloads each set of weights separately.
+
 ### Local text-cleanup runtime
 
 S1-mini, S1-ASR-Cleanup, and Emberon-2 Q4 share a native llama.cpp runtime built by `Scripts/build-cleanup-runtime.sh`

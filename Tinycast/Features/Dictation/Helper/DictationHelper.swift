@@ -50,7 +50,15 @@ enum DictationHelper {
                     do {
                         recognizer = try Signposts.interval("Dictation helper load") {
                             try autoreleasepool { () throws -> any DictationRecognizer in
-                                if request.model.isCohere { return try CohereRecognizer(directory: request.directory) }
+                                if let weights = request.model.tsttWeights {
+                                    return try TSTTRecognizer(file: request.directory.appending(path: weights.filename))
+                                }
+                                if request.model == .cohereNano {
+                                    return try NanoRecognizer(directory: request.directory)
+                                }
+                                if request.model == .cohereQ8 {
+                                    return try CohereRecognizer(directory: request.directory)
+                                }
                                 if request.model == .unified {
                                     return try UnifiedRecognizer(directory: request.directory)
                                 }

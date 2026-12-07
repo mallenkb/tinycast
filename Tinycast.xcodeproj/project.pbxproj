@@ -76,6 +76,7 @@
 		10BC05A5354B889E761A3E99 /* ExtensionLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8A811FF92AD43E82997DF572 /* ExtensionLibrary.swift */; };
 		10FF921D28EF3C8747BCE54F /* FeatureIconView.swift in Sources */ = {isa = PBXBuildFile; fileRef = FEAA94BB1ECE5F5566A723D0 /* FeatureIconView.swift */; };
 		117F19D855C6607C2411AF99 /* MenuBarEvents.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C0B55D577F31E6D02994CDE /* MenuBarEvents.swift */; };
+		117F3D15A3B27F07606B8B35 /* CrispASR-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = C359450E45C5AFE2C3018EBA /* CrispASR-LICENSE.txt */; };
 		11A0F91815E5DFE1AB08CC20 /* FormFieldChrome.swift in Sources */ = {isa = PBXBuildFile; fileRef = C06BD8A507191F2621FCFFC7 /* FormFieldChrome.swift */; };
 		11C3F9D5C786EF1D11787E0C /* CustomCommandCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FE41DC04958D7C2FF8C47F62 /* CustomCommandCoordinator.swift */; };
 		11EF7061ED64616FFB13423F /* SettingsHistory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C504229760FFFFA9D8A7799 /* SettingsHistory.swift */; };
@@ -208,6 +209,7 @@
 		3434E1145AB3F7EA0219C502 /* FavoriteActions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8C5FA7F5281B81B20C33DC89 /* FavoriteActions.swift */; };
 		345D1FCC2085BD0D699DD236 /* FileSearchCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF64F5FCB3872996AE57FDBB /* FileSearchCoordinator.swift */; };
 		34DDEA4F756D794327AF639F /* ClipboardRetention.swift in Sources */ = {isa = PBXBuildFile; fileRef = 53C107B60C1DB9B36E144ED9 /* ClipboardRetention.swift */; };
+		34EE78B39062E1B40B1542FE /* DictationPausePolicy.swift in Sources */ = {isa = PBXBuildFile; fileRef = D43864B8F1D152E07BBFACBF /* DictationPausePolicy.swift */; };
 		359FBB7F7BE95911B07AE9E2 /* DictationModelDownloader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B324E12A254BAD39A13EDD9 /* DictationModelDownloader.swift */; };
 		35D8AA4E6FE6FD020A56BD8A /* HIDEventSystem.swift in Sources */ = {isa = PBXBuildFile; fileRef = EBBE9EB084808581126AAB6B /* HIDEventSystem.swift */; };
 		362651FE29DD01EC4D846F5F /* AppSettings.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7F64F4362989516482853CDB /* AppSettings.swift */; };
@@ -217,6 +219,7 @@
 		36A6FC9C41CDBD4ADA1F8E87 /* AIModelDiscovery.swift in Sources */ = {isa = PBXBuildFile; fileRef = A68649D40F987D1CD24D1112 /* AIModelDiscovery.swift */; };
 		372F1C8FF9329160DE6A11EC /* DictionarySavedWordsStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 108860A5DC654F51BAC0EE19 /* DictionarySavedWordsStore.swift */; };
 		383A577E1A70AF702C474B0F /* ClipDragPayload.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6491D532351DEB940B4FBD1A /* ClipDragPayload.swift */; };
+		3878ADC18F650B925F1EAC4D /* tstt-MODELS-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = FCA4AD318EF80210FF690604 /* tstt-MODELS-LICENSE.txt */; };
 		3891DA96CC148D13893F4494 /* ShortcutCaptureSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = B235DFF451FF4D52A8E44D00 /* ShortcutCaptureSession.swift */; };
 		38DD8B8D48278D15283B0E34 /* SearchDatePhrase.swift in Sources */ = {isa = PBXBuildFile; fileRef = A762A3DF246D2A6B1232EB6B /* SearchDatePhrase.swift */; };
 		3917193B62450F226297B3F1 /* SelectionReveal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 648F0F43FEEE537F6451756B /* SelectionReveal.swift */; };
@@ -435,6 +438,7 @@
 		664D82881F3B90E6B1D504EB /* WindowPlacementEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E89EC889B55E3E5DD543542 /* WindowPlacementEngine.swift */; };
 		668682FB4D8BADF9EE5630CE /* FileIndexHelper.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2EEFB8DBAE05276AA6ACD37E /* FileIndexHelper.swift */; };
 		67516BE31774EE56EE2173BA /* LeadCard.swift in Sources */ = {isa = PBXBuildFile; fileRef = 402099B7ADB6B3C53451EFCB /* LeadCard.swift */; };
+		6789B563E76A987E9A3DE040 /* tstt-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 9E16E0A34A342316FAA64E01 /* tstt-LICENSE.txt */; };
 		67B643D55D0F8E428AD1BA51 /* CalcValue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7592579B976CA7BCA03E2815 /* CalcValue.swift */; };
 		68537C3544E4EBC40E3ACD39 /* HUDPresenter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 31BAD6EE1BA3036C4B5A3D19 /* HUDPresenter.swift */; };
 		68765BA26AE7605B8680A718 /* NoteFormattingBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5515DEDA5C7485F4A9C218B5 /* NoteFormattingBar.swift */; };
@@ -723,6 +727,7 @@
 		B277075C16A5641C8F3E58C6 /* CameraAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5DD86B3ABBB71BC6EA116D85 /* CameraAccess.swift */; };
 		B2B6728B9FC45F96B9981BCB /* SearchIntentCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = A90B52AC1F058D79D767D172 /* SearchIntentCoordinator.swift */; };
 		B374B57D0E9D902AF877153D /* MCPHTTPTransport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3FD57D9B2C6C46B5ADDDE173 /* MCPHTTPTransport.swift */; };
+		B3D4FD5A7CB5360E8F776E49 /* NanoRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = E0AA5564272E1278DFFFCBAC /* NanoRecognizer.swift */; };
 		B40434D581183863A23D7E86 /* DictionaryCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = B7DE05BCC5E8CD91E8B0A26E /* DictionaryCoordinator.swift */; };
 		B4A01437901CAE78D66B8F7B /* llama-xxhash-LICENSE.txt in Resources */ = {isa = PBXBuildFile; fileRef = 0C45DD5CE569821B02DE1D17 /* llama-xxhash-LICENSE.txt */; };
 		B566FC125D9D193F234EC1AB /* ExtensionFetcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 988EA3698EA86BA53590C24E /* ExtensionFetcher.swift */; };
@@ -931,6 +936,7 @@
 		E9EE76D58FB4D22DE720325C /* FileIndexLiveChanges.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1BC361035FB3D225254FC42 /* FileIndexLiveChanges.swift */; };
 		E9FBE3C5475A52EB7A3D57E3 /* RoomPreviewView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1709EB9609FE6A1037E36BE6 /* RoomPreviewView.swift */; };
 		EA077323DE71DAF8FE17693C /* CalendarCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FC504A12A2D9CC00B502D9E /* CalendarCoordinator.swift */; };
+		EA0C70AFE05F9089F10406DA /* TSTTRecognizer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 73628F466A5AB0C1DC8E8B4B /* TSTTRecognizer.swift */; };
 		EA11F318540A70F74A263C71 /* PDFSurface.swift in Sources */ = {isa = PBXBuildFile; fileRef = 310F316AA01FA5AFC042E303 /* PDFSurface.swift */; };
 		EA2587800F2CA347788C6F8C /* UninstallScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = D0508EBDFD6E59370AB2E5B7 /* UninstallScreen.swift */; };
 		EA2D319FBBDF063A0871114C /* SpotlightContentSearch.swift in Sources */ = {isa = PBXBuildFile; fileRef = 357F4ECB01065F0B0322579A /* SpotlightContentSearch.swift */; };
@@ -1511,6 +1517,7 @@
 		6621A88681E993D49EEF07A3 /* tinycast.icon */ = {isa = PBXFileReference; lastKnownFileType = wrapper.icon; path = tinycast.icon; sourceTree = "<group>"; };
 		666340D98B412BE878DF4BE7 /* DeepLinkConsentPolicy.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DeepLinkConsentPolicy.swift; sourceTree = "<group>"; };
 		666E0A469BE1984BEF1A9A50 /* CalcDimension.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CalcDimension.swift; sourceTree = "<group>"; };
+		66D5E3C6E4F953132E9D27E5 /* DictationBridge.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = DictationBridge.h; sourceTree = "<group>"; };
 		676760D8D30526B99A1F97B7 /* RoomPreviewController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomPreviewController.swift; sourceTree = "<group>"; };
 		677036AB7EE67B050C2930D5 /* AXScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AXScreens.swift; sourceTree = "<group>"; };
 		67B6CA2ED2DDD9A89C7EE874 /* EmojiScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmojiScreen.swift; sourceTree = "<group>"; };
@@ -1547,6 +1554,7 @@
 		732AEAA3A5C5DE559B739295 /* DictionaryService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictionaryService.swift; sourceTree = "<group>"; };
 		732C28E00A15CFBE3C8FAD1A /* QuickAICoordinator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickAICoordinator.swift; sourceTree = "<group>"; };
 		7355ACD6D1BE7BC7FCA26BD2 /* CodexAppServerClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CodexAppServerClient.swift; sourceTree = "<group>"; };
+		73628F466A5AB0C1DC8E8B4B /* TSTTRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TSTTRecognizer.swift; sourceTree = "<group>"; };
 		737C126A1DB2FA800A32A8AE /* AIToolServer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIToolServer.swift; sourceTree = "<group>"; };
 		73E25B87C692D5FEE1FBF994 /* PanelTransition.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PanelTransition.swift; sourceTree = "<group>"; };
 		741FA289335C5264BCBBE17C /* RoomStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomStore.swift; sourceTree = "<group>"; };
@@ -1726,6 +1734,7 @@
 		9DE19D3AA2CC13A249DF4C92 /* FileIndexSnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileIndexSnapshot.swift; sourceTree = "<group>"; };
 		9DE1ED405A53ECA5DED66AA1 /* SupportReminderStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SupportReminderStore.swift; sourceTree = "<group>"; };
 		9DE5F7CBAA5D18713A203BAD /* AIChatSidebarView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AIChatSidebarView.swift; sourceTree = "<group>"; };
+		9E16E0A34A342316FAA64E01 /* tstt-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "tstt-LICENSE.txt"; sourceTree = "<group>"; };
 		9E17BD2D80FA5F3C3216F863 /* FrontmostApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrontmostApp.swift; sourceTree = "<group>"; };
 		9E3C56834C0BF9D95AA489AD /* DictationHistoryStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationHistoryStore.swift; sourceTree = "<group>"; };
 		9E9A5FCC71B2F8BB491FDF45 /* NoteLayoutFragmentProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NoteLayoutFragmentProvider.swift; sourceTree = "<group>"; };
@@ -1870,6 +1879,7 @@
 		C2EAA357A9F0317320CFAADF /* TerminalLogView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TerminalLogView.swift; sourceTree = "<group>"; };
 		C2F1667CBF7993A57E98D826 /* FileImageContentIndexer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileImageContentIndexer.swift; sourceTree = "<group>"; };
 		C317C16625CB0035BE737CB2 /* DictationCleanupChunks.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCleanupChunks.swift; sourceTree = "<group>"; };
+		C359450E45C5AFE2C3018EBA /* CrispASR-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "CrispASR-LICENSE.txt"; sourceTree = "<group>"; };
 		C3C83D437500107168E12647 /* QuickActionSettings.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QuickActionSettings.swift; sourceTree = "<group>"; };
 		C3CAC74EF89303B0B75D5466 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
 		C3CF4E8977935994D80B7ACF /* FluidAudio-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "FluidAudio-LICENSE.txt"; sourceTree = "<group>"; };
@@ -1995,6 +2005,7 @@
 		E03A52EBF08AD5C44953DBDC /* FilePreviewStage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FilePreviewStage.swift; sourceTree = "<group>"; };
 		E049533F648ACA50B2BEE3DE /* DictationCurrencyData.generated.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationCurrencyData.generated.swift; sourceTree = "<group>"; };
 		E08F20B0B823443E176F1566 /* InstalledCLIProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InstalledCLIProvider.swift; sourceTree = "<group>"; };
+		E0AA5564272E1278DFFFCBAC /* NanoRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NanoRecognizer.swift; sourceTree = "<group>"; };
 		E0BE684A650197A714D6858A /* CameraPanel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraPanel.swift; sourceTree = "<group>"; };
 		E1134E671BA35BB2928EDC9F /* DictationInsertionAnchor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DictationInsertionAnchor.swift; sourceTree = "<group>"; };
 		E1BC361035FB3D225254FC42 /* FileIndexLiveChanges.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileIndexLiveChanges.swift; sourceTree = "<group>"; };
@@ -2100,6 +2111,7 @@
 		FC2B77DA46386E7E459406E4 /* NotesStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NotesStore.swift; sourceTree = "<group>"; };
 		FC3EDBD85DA69947B2A21E85 /* ImageContentWorker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageContentWorker.swift; sourceTree = "<group>"; };
 		FC5458F77141FFCA909AFA4C /* RoomPickerScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoomPickerScreen.swift; sourceTree = "<group>"; };
+		FCA4AD318EF80210FF690604 /* tstt-MODELS-LICENSE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = "tstt-MODELS-LICENSE.txt"; sourceTree = "<group>"; };
 		FCE974CFE096B03BC33121B1 /* FileIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileIndex.swift; sourceTree = "<group>"; };
 		FDC04AF159B94B3E8D1A5217 /* QwenRecognizer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = QwenRecognizer.swift; sourceTree = "<group>"; };
 		FE31A7F41EDA33E7E574F62D /* CustomWindowSizeStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomWindowSizeStore.swift; sourceTree = "<group>"; };
@@ -2222,6 +2234,7 @@
 		0D0DB9023328A54AB6A84B9C /* Licenses */ = {
 			isa = PBXGroup;
 			children = (
+				C359450E45C5AFE2C3018EBA /* CrispASR-LICENSE.txt */,
 				77E40FC9285E0194761503D2 /* Emberon-2-LICENSE.txt */,
 				A84FB9268E2618F0AEB75353 /* Emberon-2-NOTICE.txt */,
 				C3CF4E8977935994D80B7ACF /* FluidAudio-LICENSE.txt */,
@@ -2236,6 +2249,8 @@
 				6F35A82C27C0CEDDEF2CC1B5 /* S1-mini-NOTICE.txt */,
 				B8613BD6A28575755566AC60 /* TextProcessing-NOTICE.txt */,
 				089282B7B0FDBEC61EE0A4B6 /* TextProcessing-Third-Party-Licenses.txt */,
+				9E16E0A34A342316FAA64E01 /* tstt-LICENSE.txt */,
+				FCA4AD318EF80210FF690604 /* tstt-MODELS-LICENSE.txt */,
 				4F52A6A8D985E494E5212C58 /* Unicode-CLDR-LICENSE.txt */,
 			);
 			path = Licenses;
@@ -3788,13 +3803,16 @@
 				8C51872EA9A388344E19C9C3 /* CohereAsrConfig.swift */,
 				BD7395AF845F7031E2CE9AC6 /* CoherePipeline.swift */,
 				537E5822AB9EEA4A2071DEC2 /* CohereRecognizer.swift */,
+				66D5E3C6E4F953132E9D27E5 /* DictationBridge.h */,
 				4F20B7BDED6FBF1331C50090 /* DictationHelper.swift */,
 				1AE6A34F46D8970090CA0489 /* DictationMel.swift */,
 				E3EAD167D7B52BCB504D6264 /* DictationTensor.swift */,
 				3514AC5995904AFF15855E68 /* DictationTokenizer.swift */,
 				C3CAC74EF89303B0B75D5466 /* Info.plist */,
+				E0AA5564272E1278DFFFCBAC /* NanoRecognizer.swift */,
 				7C0D8112DC5513C8331D7DAF /* ParakeetRecognizer.swift */,
 				FDC04AF159B94B3E8D1A5217 /* QwenRecognizer.swift */,
+				73628F466A5AB0C1DC8E8B4B /* TSTTRecognizer.swift */,
 				471826A7E488DAA7919934E4 /* UnifiedRecognizer.swift */,
 			);
 			path = Helper;
@@ -4552,6 +4570,8 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 3FA1137C6B8DDBC135706E0E /* Build configuration list for PBXNativeTarget "DictationHelper" */;
 			buildPhases = (
+				E88B45F75CF7313711CB9912 /* Build Nano speech runtime */,
+				8602E132EA2829527B0048A8 /* Build tstt speech runtime */,
 				50F130D330561A3FBBE11BA2 /* Sources */,
 			);
 			buildRules = (
@@ -4698,6 +4718,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				9969E6858C4FDC5CCCDEB5D8 /* Assets.xcassets in Resources */,
+				117F3D15A3B27F07606B8B35 /* CrispASR-LICENSE.txt in Resources */,
 				CB7D3144AF30408DF785CE3C /* Emberon-2-LICENSE.txt in Resources */,
 				27689EEB705F074B247692E9 /* Emberon-2-NOTICE.txt in Resources */,
 				F7521FBF724C92F343F63A59 /* EmojiKeywords in Resources */,
@@ -4723,6 +4744,8 @@
 				501AE93F4BB7B531EA495ADF /* llama-sha256-LICENSE.txt in Resources */,
 				B4A01437901CAE78D66B8F7B /* llama-xxhash-LICENSE.txt in Resources */,
 				36784C964DB27B94A62EEAA3 /* tinycast.icon in Resources */,
+				6789B563E76A987E9A3DE040 /* tstt-LICENSE.txt in Resources */,
+				3878ADC18F650B925F1EAC4D /* tstt-MODELS-LICENSE.txt in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -4767,6 +4790,48 @@
 			shellPath = /bin/sh;
 			shellScript = "/bin/bash \"$SRCROOT/Scripts/build-dictation-formatting.sh\"";
 		};
+		8602E132EA2829527B0048A8 /* Build tstt speech runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/build-tstt-runtime.sh",
+			);
+			name = "Build tstt speech runtime";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/tstt.h",
+				"$(DERIVED_FILE_DIR)/libtstt.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Scripts/build-tstt-runtime.sh\"";
+		};
+		E88B45F75CF7313711CB9912 /* Build Nano speech runtime */ = {
+			isa = PBXShellScriptBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(SRCROOT)/Scripts/build-nano-runtime.sh",
+			);
+			name = "Build Nano speech runtime";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/cohere_v2.h",
+				"$(DERIVED_FILE_DIR)/libNano.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "\"$SRCROOT/Scripts/build-nano-runtime.sh\"";
+		};
 /* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -4810,13 +4875,16 @@
 				89FB9BB1A648991D589329B0 /* DictationLanguage.swift in Sources */,
 				A91D2FD273D527F1098FB393 /* DictationMel.swift in Sources */,
 				7D7FC6BB4A0B25C35CD1CBDD /* DictationModel.swift in Sources */,
+				34EE78B39062E1B40B1542FE /* DictationPausePolicy.swift in Sources */,
 				6016E9A3D0148971105E2E67 /* DictationRecognition.swift in Sources */,
 				428CCA07D8AFA65CB892EB5D /* DictationTensor.swift in Sources */,
 				33CDC9C90C19C0B87F37C7AA /* DictationTokenizer.swift in Sources */,
 				3EFBA95FB1AFD98C6D92E816 /* DictationWire.swift in Sources */,
+				B3D4FD5A7CB5360E8F776E49 /* NanoRecognizer.swift in Sources */,
 				BFD24D218C3CC151A9F85E94 /* ParakeetRecognizer.swift in Sources */,
 				5E069D8489585223193F44FD /* QwenRecognizer.swift in Sources */,
 				C981821CB6E43ECC426C463D /* Signposts.swift in Sources */,
+				EA0C70AFE05F9089F10406DA /* TSTTRecognizer.swift in Sources */,
 				7D653AFD9BF8A1E5495838A8 /* UnifiedRecognizer.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
@@ -5888,16 +5956,19 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				EXECUTABLE_NAME = "$(DICTATION_EXECUTABLE_NAME)";
+				HEADER_SEARCH_PATHS = "$(inherited) \"$(DERIVED_FILE_DIR)\"";
 				INFOPLIST_FILE = Tinycast/Features/Dictation/Helper/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libNano.a\" \"$(DERIVED_FILE_DIR)/libtstt.a\" -lc++ -framework Accelerate -framework Metal -framework MetalKit";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TINYCAST_BUNDLE_IDENTIFIER).dictation";
 				PRODUCT_MODULE_NAME = DictationHelper;
 				PRODUCT_NAME = "$(DICTATION_EXECUTABLE_NAME)";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Tinycast/Features/Dictation/Helper/DictationBridge.h;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				WRAPPER_NAME = "$(DICTATION_EXECUTABLE_NAME).app";
 			};
@@ -5909,16 +5980,19 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				COMBINE_HIDPI_IMAGES = YES;
 				EXECUTABLE_NAME = "$(DICTATION_EXECUTABLE_NAME)";
+				HEADER_SEARCH_PATHS = "$(inherited) \"$(DERIVED_FILE_DIR)\"";
 				INFOPLIST_FILE = Tinycast/Features/Dictation/Helper/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libNano.a\" \"$(DERIVED_FILE_DIR)/libtstt.a\" -lc++ -framework Accelerate -framework Metal -framework MetalKit";
 				PRODUCT_BUNDLE_IDENTIFIER = "$(TINYCAST_BUNDLE_IDENTIFIER).dictation";
 				PRODUCT_MODULE_NAME = DictationHelper;
 				PRODUCT_NAME = "$(DICTATION_EXECUTABLE_NAME)";
 				SDKROOT = macosx;
 				SKIP_INSTALL = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Tinycast/Features/Dictation/Helper/DictationBridge.h;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
 				WRAPPER_NAME = "$(DICTATION_EXECUTABLE_NAME).app";
 			};
