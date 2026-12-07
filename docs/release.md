@@ -51,6 +51,8 @@ Version 0.1.35 adds Fluid Speech Mini for English dictation and Fluid Speech Pro
 Version 0.1.36 releases the currency formatting cache between dictations to reduce idle memory use.
 Version 0.1.37 measures Tinycast and its helpers together and releases disposable caches when idle
 to target a combined footprint of 50–60 MB.
+Version 0.1.38 adds Cohere Transcribe 2 Nano Q8, tstt Tiny and tstt Accurate for local dictation.
+These models and Parakeet Ultra adjust the first live preview to avoid guessing from partial words.
 GitHub Actions now provides fork-specific build checks and a manual signed release workflow.
 
 How a build reaches a user. The local development loop is in [development.md](development.md);
