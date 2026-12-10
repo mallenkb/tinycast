@@ -55,7 +55,7 @@ final class DictationCoordinator {
     private let showMessage: (String, DialogTone) -> Void
     private let confirmEnable: () async -> Bool
     private let setupModels: () async -> Void
-    var onRecordingStarted: ((_ targetBundleID: String?) -> Void)?
+    var onRecordingStarted: ((_ targetBundleID: String?, _ capturePID: pid_t?) -> Void)?
     var onRecordingEnded: (() -> Void)?
     var onStableTranscript: ((String, Bool?) -> Void)?
     var usesHexCleanup: () -> Bool = { false }
@@ -240,7 +240,8 @@ final class DictationCoordinator {
         phase = .starting
         self.shortcutMode = shortcutMode
         finishWhenStarted = false
-        let targetBundleID = (target ?? InjectionTarget.current())?.externalApp?.bundleIdentifier
+        let captureApp = (target ?? InjectionTarget.current())?.externalApp
+        let targetBundleID = captureApp?.bundleIdentifier
         cleanupMode = DictationAppOverride.resolve(bundleID: targetBundleID, in: settings.dictationAppOverrides)?
             .cleanup ?? settings.dictationCleanupMode
         self.target = target
@@ -299,7 +300,7 @@ final class DictationCoordinator {
         panel.state.animatesTranscript = settings.dictationAnimateTranscript
         panel.state.twoLinePreview = settings.dictationTwoLinePreview
         panel.showStarting(style: settings.dictationIndicatorStyle)
-        onRecordingStarted?(targetBundleID)
+        onRecordingStarted?(targetBundleID, captureApp?.processIdentifier)
     }
 
     /// A Bluetooth headset's output resumes up to a quarter second after the first samples.
@@ -381,7 +382,7 @@ final class DictationCoordinator {
         if !recording.source.usesApple { models.beginRecording(recording.source.model) }
         panel.showStarting(style: settings.dictationIndicatorStyle)
         panel.showTranscribing()
-        onRecordingStarted?(destination?.externalApp?.bundleIdentifier)
+        onRecordingStarted?(destination?.externalApp?.bundleIdentifier, nil)
         transcriptionTask = Task { [weak self] in
             guard let self, token == current else { return }
             await finishRecording(

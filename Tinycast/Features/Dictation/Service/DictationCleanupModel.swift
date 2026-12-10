@@ -252,7 +252,8 @@ final class DictationCleanupModel {
         }
     }
 
-    func cleanHex(_ text: String, asr: CleanupV3Asr, style: HexCleanupStyle, protectedTerms: [String]) async throws -> String {
+    func cleanHex(_ text: String, asr: CleanupV3Asr, style: HexCleanupStyle,
+                  protectedTerms: [String], screenTerms: [String] = []) async throws -> String {
         try Task.checkCancellation()
         guard style != .verbatim, isInstalled(.hexV31), !busy else { return text }
         requestVariant = .hexV31
@@ -262,7 +263,8 @@ final class DictationCleanupModel {
             releaseWhenUnused()
         }
         let generation = stopGeneration
-        let result = await hex.clean(text, asr: asr, casual: style == .casual, protectedTerms: protectedTerms)
+        let result = await hex.clean(text, asr: asr, casual: style == .casual,
+                                     protectedTerms: protectedTerms, screenTerms: screenTerms)
         try Task.checkCancellation()
         guard generation == stopGeneration else { throw CancellationError() }
         return result ?? text

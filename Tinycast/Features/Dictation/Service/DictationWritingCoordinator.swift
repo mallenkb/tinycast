@@ -1,3 +1,5 @@
+import AppKit
+import ApplicationServices
 import Foundation
 import FoundationModels
 import NaturalLanguage
@@ -19,6 +21,8 @@ final class DictationWritingCoordinator {
     @ObservationIgnored private var task: Task<Void, Never>?
     @ObservationIgnored private var operation = UUID()
     @ObservationIgnored private var prewarmedApple: (instructions: String, session: LanguageModelSession)?
+    @ObservationIgnored private var windowRead: Task<Void, Never>?
+    @ObservationIgnored private var windowTerms: [String] = []
     @ObservationIgnored private var recordingID: UUID?
     @ObservationIgnored private var recordingEngine: String?
     @ObservationIgnored private var stableText = ""
@@ -110,8 +114,11 @@ final class DictationWritingCoordinator {
         return selectedLocalModel.map { $0 == .emberon2 } ?? true
     }
 
-    func beginRecording(targetBundleID: String? = nil) {
-        recordingID = UUID()
+    func beginRecording(targetBundleID: String? = nil, capturePID: pid_t? = nil) {
+        windowRead?.cancel()
+        windowTerms = []
+        let captureID = UUID()
+        recordingID = captureID
         recordingEngine = settings.dictationCleanupEngine
         appOverride = DictationAppOverride.resolve(bundleID: targetBundleID, in: settings.dictationAppOverrides)
         acceptingSections = true
@@ -121,7 +128,19 @@ final class DictationWritingCoordinator {
         guard smart || transform != nil else { return }
         if let model = selectedLocalModel {
             if model == .hexV31 && smart {
-                if hexUsesEnglish && settings.dictationHexStyle != .verbatim { cleanup.beginRecording(model) }
+                if hexUsesEnglish && settings.dictationHexStyle != .verbatim {
+                    cleanup.beginRecording(model)
+                    if settings.dictationHexWindowTerms, AXIsProcessTrusted(), let pid = capturePID, pid != getpid(),
+                       NSWorkspace.shared.frontmostApplication?.processIdentifier == pid {
+                        let known = corrections.entries.map(\.spelling)
+                        windowRead = Task(priority: .utility) { [weak self] in
+                            let terms = await HexWindowVocabulary.read(pid: pid, known: known)
+                            guard !Task.isCancelled, let self, recordingID == captureID,
+                                  settings.dictationHexWindowTerms else { return }
+                            windowTerms = terms
+                        }
+                    }
+                }
             } else {
                 cleanup.beginRecording(transform == nil ? model : model.transformEngine)
             }
@@ -134,6 +153,9 @@ final class DictationWritingCoordinator {
     }
 
     func endRecording() {
+        windowRead?.cancel()
+        windowRead = nil
+        windowTerms = []
         recordingID = nil
         recordingEngine = nil
         appOverride = nil
@@ -314,10 +336,11 @@ final class DictationWritingCoordinator {
     }
 
     func process(_ original: String, isEnglish: Bool? = nil, asr: CleanupV3Asr = .qwen3) async -> String {
-        defer { endRecording() }
+        let captureID = recordingID
+        defer { if captureID == recordingID { endRecording() } }
         acceptingSections = false
         await sectionTask?.value
-        guard !Task.isCancelled else { return original }
+        guard !Task.isCancelled, recordingID == captureID else { return original }
         let smart = usesSmartCleanup
         let engine = settings.dictationCleanupEngine
         let model = selectedLocalModel
@@ -388,7 +411,9 @@ final class DictationWritingCoordinator {
             }
         }
         return prefix + (try await smartCleanup(String(tail), model: model, engine: engine,
-                                                isEnglish: isEnglish, asr: asr, onFailure: reportSmartFailure))
+                                                isEnglish: isEnglish, asr: asr,
+                                                screenTerms: settings.dictationHexWindowTerms ? windowTerms : [],
+                                                onFailure: reportSmartFailure))
     }
 
     private func reportSmartFailure(_ error: any Error) {
@@ -412,7 +437,7 @@ final class DictationWritingCoordinator {
 
     private func smartCleanup(
         _ text: String, model: DictationCleanupModel.Variant, engine: String, isEnglish: Bool?,
-        asr: CleanupV3Asr? = nil, onFailure: ((any Error) -> Void)? = nil
+        asr: CleanupV3Asr? = nil, screenTerms: [String] = [], onFailure: ((any Error) -> Void)? = nil
     ) async throws -> String {
         if model == .hexV31 {
             guard isEnglish ?? hexUsesEnglish else { return text }
@@ -420,7 +445,9 @@ final class DictationWritingCoordinator {
             let policy = asr ?? (settings.dictationUsesApple ? .apple
                 : (settings.dictationModel.family == .parakeet ? .parakeet : .qwen3))
             let style = settings.dictationHexStyle
-            let result = try await cleanup.cleanHex(text, asr: policy, style: style, protectedTerms: corrections.entries.map(\.spelling))
+            let result = try await cleanup.cleanHex(text, asr: policy, style: style,
+                                                    protectedTerms: corrections.entries.map(\.spelling), screenTerms: screenTerms)
+            guard screenTerms.isEmpty || settings.dictationHexWindowTerms else { return text }
             guard settings.dictationHexStyle == style else { throw CancellationError() }
             try checkCurrent(engine)
             return result

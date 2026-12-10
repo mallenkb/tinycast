@@ -21,13 +21,17 @@ struct Request {
     text: String,
     asr: Asr,
     protected_terms: Vec<String>,
+    #[serde(default)]
+    screen_terms: Vec<String>,
     casual: bool,
 }
 
 fn render(model: &Runtime, input: Request, deadline: Instant) -> Result<String, String> {
     if crate::dictation::numbers::numbers_only(&input.text) { return Ok(input.text); }
-    let terms = ProtectedTerms::new(input.protected_terms.iter().map(String::as_str));
-    let compounds = post::CompoundVocabulary::new(input.protected_terms.iter().map(String::as_str));
+    let saved = input.protected_terms.iter().map(String::as_str);
+    let screen = input.screen_terms.iter().map(String::as_str);
+    let terms = ProtectedTerms::new(saved.clone().chain(screen.clone()));
+    let compounds = post::CompoundVocabulary::with_screen(saved, screen);
     let mut lines = Vec::new();
     for line in input.text.split('\n') {
         if line.trim().is_empty() {

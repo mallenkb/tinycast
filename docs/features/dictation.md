@@ -405,7 +405,10 @@ with its CPU-only Swift Core ML bridge. Polished and Casual select the model's c
 style. As spoken bypasses the tagger. For multilingual recognizers select English under Language.
 Auto passes through, except on Nano where the empty selection explicitly means English. Apple
 Dictation uses the preferred language. A missing model, expired deadline or failed line keeps the
-whole transcript. Dictionary entries supply the vocabulary. A separate, explicitly enabled
+whole transcript. Dictionary entries supply saved vocabulary. Enable **Use names and terms from the active window**
+to add up to 24 temporary terms at recording start. This uses existing macOS Accessibility access.
+Hex reads visible text and document basenames, skips secure fields, and discards the terms at the end
+of the recording. Retrying a recording does not read the new window. A separate, explicitly enabled
 after-dictation transform can still run on the result.
 
 The worker stays warm across recordings by default. An explicit dictation idle-release setting

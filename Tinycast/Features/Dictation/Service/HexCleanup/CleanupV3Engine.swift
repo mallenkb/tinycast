@@ -59,14 +59,14 @@ nonisolated final class CleanupV3Engine: @unchecked Sendable {
         _ text: String,
         asr: CleanupV3Asr,
         casual: Bool = false,
-        protectedTerms: [String] = []
+        protectedTerms: [String] = [], screenTerms: [String] = []
     ) async -> String? {
         let budget = CleanupV3Budget.forText(text, loaded: warm.withLock { $0 }).duration
         return await clean(
             text,
             asr: asr,
             casual: casual,
-            protectedTerms: protectedTerms,
+            protectedTerms: protectedTerms, screenTerms: screenTerms,
             within: budget
         )
     }
@@ -75,7 +75,7 @@ nonisolated final class CleanupV3Engine: @unchecked Sendable {
         _ text: String,
         asr: CleanupV3Asr,
         casual: Bool = false,
-        protectedTerms: [String] = [],
+        protectedTerms: [String] = [], screenTerms: [String] = [],
         within budget: TimeInterval
     ) async -> String? {
         guard !Task.isCancelled else { return nil }
@@ -96,7 +96,7 @@ nonisolated final class CleanupV3Engine: @unchecked Sendable {
                             text,
                             asr: asr,
                             casual: casual,
-                            protectedTerms: protectedTerms,
+                            protectedTerms: protectedTerms, screenTerms: screenTerms,
                             deadline: deadline
                         )
                     }
@@ -128,17 +128,37 @@ nonisolated final class CleanupV3Engine: @unchecked Sendable {
     }
 
     private func cleanOnQueue(
-        _ text: String, asr: CleanupV3Asr, casual: Bool, protectedTerms: [String], deadline: ContinuousClock.Instant
+        _ text: String, asr: CleanupV3Asr, casual: Bool, protectedTerms: [String], screenTerms: [String],
+        deadline: ContinuousClock.Instant
     ) -> String? {
         guard let model = loadedOnQueue() else { return nil }
         let remaining = ContinuousClock.now.duration(to: deadline)
         guard remaining > .zero else { return nil }
-        return model.clean(text, asr: asr, casual: casual, protectedTerms: protectedTerms, remaining: remaining)
+        return model.clean(text, asr: asr, casual: casual, protectedTerms: protectedTerms,
+                           screenTerms: screenTerms, remaining: remaining)
     }
 }
 
 nonisolated enum CleanupV3Asr: String, Codable {
     case qwen3, parakeet, apple
+}
+
+nonisolated enum HexWindowVocabulary {
+    @concurrent static func read(pid: pid_t, known: [String]) async -> [String] {
+        typealias Read = @convention(c) (Int32, UnsafePointer<CChar>) -> UnsafeMutablePointer<CChar>?
+        typealias Free = @convention(c) (UnsafeMutablePointer<CChar>) -> Void
+        guard !Task.isCancelled, pid > 0, pid != getpid(),
+              let url = Bundle.main.privateFrameworksURL?.appending(path: "TinycastHexCleanup.dylib"),
+              let library = dlopen(url.path, RTLD_NOW | RTLD_LOCAL) else { return [] }
+        defer { dlclose(library) }
+        guard let read = dlsym(library, "tinycast_hex_window_terms"),
+              let free = dlsym(library, "tinycast_hex_free"),
+              let data = try? JSONEncoder().encode(known),
+              let json = String(bytes: data, encoding: .utf8),
+              let output = unsafeBitCast(read, to: Read.self)(pid, json) else { return [] }
+        defer { unsafeBitCast(free, to: Free.self)(output) }
+        return (try? JSONDecoder().decode([String].self, from: Data(bytes: output, count: strlen(output)))) ?? []
+    }
 }
 
 private nonisolated final class HexDesktopModel {
@@ -176,8 +196,10 @@ private nonisolated final class HexDesktopModel {
         dlclose(library)
     }
 
-    func clean(_ text: String, asr: CleanupV3Asr, casual: Bool, protectedTerms: [String], remaining: Duration) -> String? {
-        let request: [String: Any] = ["text": text, "asr": asr.rawValue, "casual": casual, "protected_terms": protectedTerms]
+    func clean(_ text: String, asr: CleanupV3Asr, casual: Bool, protectedTerms: [String], screenTerms: [String],
+               remaining: Duration) -> String? {
+        let request: [String: Any] = ["text": text, "asr": asr.rawValue, "casual": casual, "protected_terms": protectedTerms,
+                                      "screen_terms": screenTerms]
         guard let data = try? JSONSerialization.data(withJSONObject: request) else { return nil }
         let parts = remaining.components
         let nanos = UInt64(parts.seconds) * 1_000_000_000 + UInt64(parts.attoseconds / 1_000_000_000)

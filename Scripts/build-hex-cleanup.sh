@@ -19,7 +19,7 @@ for arch in ${ARCHS:-$(uname -m)}; do
     archive="$dir/libtinycast_hex_cleanup.a"
     if [[ ! -f "$lib" || "$archive" -nt "$lib" || "$crate/CoreMLBridge.swift" -nt "$lib" || "$0" -nt "$lib" ]]; then
         xcrun swiftc -O -swift-version 6 -target "$arch-apple-macos26.0" -emit-library "$crate/CoreMLBridge.swift" \
-            -Xlinker -force_load -Xlinker "$archive" -Xlinker -install_name -Xlinker @rpath/TinycastHexCleanup.dylib -o "$lib"
+            -framework ApplicationServices -Xlinker -force_load -Xlinker "$archive" -Xlinker -install_name -Xlinker @rpath/TinycastHexCleanup.dylib -o "$lib"
     fi
     slices+=("$lib")
 done

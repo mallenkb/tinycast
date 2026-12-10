@@ -124,6 +124,7 @@ enum AppSettingsKey: String, CaseIterable {
     case dictationModel = "dictationModel"
     case dictationUsesApple = "dictationUsesApple"
     case dictationRemovesFillerWords = "dictationRemovesFillerWords"
+    case dictationHexWindowTerms = "dictationHexWindowTerms"
     case dictationHexStyle = "dictationHexStyle"
     case dictationCleanupEngine = "dictationCleanupEngine"
     case dictationSmartCleanup = "dictationSmartCleanup"

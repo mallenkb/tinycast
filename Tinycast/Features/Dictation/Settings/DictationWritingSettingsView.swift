@@ -45,6 +45,8 @@ struct DictationWritingSettingsView: View {
                                     Text("Casual").tag(HexCleanupStyle.casual)
                                     Text("As spoken").tag(HexCleanupStyle.verbatim)
                                 }
+                                Toggle("Use names and terms from the active window", isOn: $settings.dictationHexWindowTerms)
+                                    .disabled(settings.dictationHexStyle == .verbatim)
                             }
                         }
                     }

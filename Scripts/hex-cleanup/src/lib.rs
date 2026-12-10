@@ -1,8 +1,9 @@
 // Selected modules of anomalyco/hex at 04c89c860ea0da45e2e8f349cf4646582aceedb4.
 #![allow(dead_code)]
+mod accessibility;
 mod dictation {
     mod numbers;
-    mod screen_vocabulary;
+    pub(crate) mod screen_vocabulary;
     mod short_terms;
     mod cleanup {
         mod guard;
@@ -16,6 +17,7 @@ mod dictation {
 }
 
 mod transcription {
+    pub(crate) mod cjk_spacing;
     pub(crate) mod models {
         use sha2::{Digest, Sha256};
         use std::{fs, io::{self, Read}, path::Path};
@@ -31,4 +33,18 @@ mod transcription {
             Ok(hash.finalize().iter().map(|b| format!("{b:02x}")).collect())
         }
     }
+}
+
+#[unsafe(no_mangle)]
+pub unsafe extern "C" fn tinycast_hex_window_terms(pid: i32, known_json: *const std::ffi::c_char) -> *mut std::ffi::c_char {
+    use std::ffi::{CStr, CString};
+    let known: Vec<String> = match serde_json::from_slice(unsafe { CStr::from_ptr(known_json) }.to_bytes()) {
+        Ok(terms) => terms,
+        Err(_) => return std::ptr::null_mut(),
+    };
+    let docs = accessibility::focused_document_names(pid);
+    let text = accessibility::focused_window_text(pid).unwrap_or_default();
+    let terms = dictation::screen_vocabulary::extract_with_documents(&docs, &text, &known);
+    serde_json::to_vec(&terms).ok().and_then(|bytes| CString::new(bytes).ok())
+        .map_or(std::ptr::null_mut(), CString::into_raw)
 }

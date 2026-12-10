@@ -494,8 +494,8 @@ final class AppCore {
             snippetListener.healthTicker = healthTicker
 
             hotKeys.dictationEnabled = settings.dictationEnabled
-            dictationCoordinator.onRecordingStarted = { [weak self] targetBundleID in
-                self?.dictationWriting.beginRecording(targetBundleID: targetBundleID)
+            dictationCoordinator.onRecordingStarted = { [weak self] targetBundleID, capturePID in
+                self?.dictationWriting.beginRecording(targetBundleID: targetBundleID, capturePID: capturePID)
             }
             dictationCoordinator.onStableTranscript = { [weak self] text, isEnglish in
                 self?.dictationWriting.prepareStableTranscript(text, isEnglish: isEnglish)
