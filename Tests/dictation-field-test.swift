@@ -183,7 +183,7 @@ struct DictationFieldTest {
         expect(fixture.coordinator.addCorrection(DictationCorrection(original: "Hubtel", spelling: "Other", isManual: true)),
             "The second manual entry is saved")
         var transformInput: String?
-        fixture.coordinator.processTranscript = { transcript, _, _, _, _ in
+        fixture.coordinator.processTranscript = { transcript, _, _, _, _, _ in
             transformInput = transcript
             return transcript
         }

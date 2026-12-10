@@ -58,7 +58,9 @@ final class DictationCoordinator {
     var onRecordingStarted: ((_ targetBundleID: String?) -> Void)?
     var onRecordingEnded: (() -> Void)?
     var onStableTranscript: ((String, Bool?) -> Void)?
-    var processTranscript: ((String, DictationRecognition, DictationAppKind, DictationFormat, Bool?) async -> String)?
+    var usesHexCleanup: () -> Bool = { false }
+    var processTranscript: ((String, DictationRecognition, DictationAppKind, DictationFormat,
+                             Bool?, DictationModel?) async -> String)?
     private let recordTranscript: (String, String?, NSRunningApplication?) -> Void
     @ObservationIgnored private var phase: Phase = .idle
     @ObservationIgnored private var token = UUID()
@@ -443,7 +445,8 @@ final class DictationCoordinator {
             await cleanTranscript(transcript, isEnglish: isEnglish)
         }
         guard token == current, !Task.isCancelled else { return }
-        let processed = await processTranscript?(cleaned, recognition, kind, format, isEnglish) ?? cleaned
+        let sourceModel = usedApple ? nil : recording.source.model
+        let processed = await processTranscript?(cleaned, recognition, kind, format, isEnglish, sourceModel) ?? cleaned
         guard token == current, !Task.isCancelled else { return }
         if followsFocus, injector.isDelivering {
             await injector.drain()
@@ -1067,6 +1070,7 @@ final class DictationCoordinator {
     private func cleanTranscript(_ transcript: String, isEnglish: Bool?) async -> String {
         let prepared = preparedCleanup
         preparedCleanup.removeAll()
+        if cleanupMode == .smart, usesHexCleanup() { return transcript }
         return await DictationLocalCleanup.clean(transcript, mode: cleanupMode, isEnglish: isEnglish, prepared: prepared)
     }
 

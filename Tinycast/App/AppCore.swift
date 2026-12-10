@@ -178,7 +178,7 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var dictationTransforms = DictationTransformStore()
     @ObservationIgnored private(set) lazy var dictationWriting = DictationWritingCoordinator(
         store: dictationTransforms, cleanup: dictationCleanup, settings: settings, aiSettings: aiSettings,
-        history: dictationHistory, hotKeys: hotKeys,
+        corrections: dictationCorrections, history: dictationHistory, hotKeys: hotKeys,
         report: { [unowned self] in self.showMessage($0, tone: $1) })
     @ObservationIgnored private(set) lazy var dictationCoordinator = DictationCoordinator(
         settings: settings, hotKeys: hotKeys, models: dictationModels,
@@ -504,10 +504,11 @@ final class AppCore {
                 self?.dictationWriting.endRecording()
                 self?.memoryReclaimer.schedule()
             }
-            dictationCoordinator.processTranscript = { [weak self] text, recognition, kind, format, isEnglish in
+            dictationCoordinator.usesHexCleanup = { [weak self] in self?.dictationWriting.selectedLocalModel == .hexV31 }
+            dictationCoordinator.processTranscript = { [weak self] text, recognition, kind, format, isEnglish, sourceModel in
                 guard let self else { return text }
                 return await self.dictationWriting.process(
-                    text, recognition: recognition, kind: kind, format: format, isEnglish: isEnglish)
+                    text, recognition: recognition, kind: kind, format: format, isEnglish: isEnglish, sourceModel: sourceModel)
             }
             if settings.dictationEnabled && settings.dictationIdleIndicator {
                 dictationCoordinator.applyIdleIndicator()

@@ -24,7 +24,7 @@ struct DictationWritingSettingsView: View {
     @State private var showsMoreOptions = false
 
     private var localCleanupModels: [DictationCleanupModel.Variant] {
-        let models: [DictationCleanupModel.Variant] = [.emberon2, .s1Mini, .s1ASRCleanup]
+        let models: [DictationCleanupModel.Variant] = [.emberon2, .hexV31, .s1Mini, .s1ASRCleanup]
         let installed = models.filter { writing.cleanup.isInstalled($0) }
         return installed + models.filter { !installed.contains($0) }
     }
@@ -368,7 +368,7 @@ struct DictationWritingSettingsView: View {
         let title = switch model {
         case .s1Mini: "S1-mini by Superwhisper"
         case .s1ASRCleanup: "S1-ASR-Cleanup (S1-mini by Superwhisper)"
-        case .emberon2: model.name
+        case .emberon2, .hexV31: model.name
         }
         SettingsRow(
             title: title,

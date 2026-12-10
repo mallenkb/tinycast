@@ -394,8 +394,41 @@ A take-back and its replacement stay together across model sections. If the spea
 a previously prepared section, Tinycast processes that section again after recording stops.
 When the whole correction exceeds the engine's section limit, Advanced handles it locally.
 
+Hex v3.1 is an optional 30.4 MB download for English dictation. Tinycast verifies the archive and
+compiles the model on installation. It warms the CPU-only Core ML model during recording and runs
+Hex's schema-3 decoder on the final transcript, using the recognizer family and words from the
+dictation dictionary. Numbers-only dictation passes through unchanged. A missing model, timeout or
+failed line preserves the whole input. Ending a recording
+unloads the weights. Standalone cleanup previews unload after 60 seconds idle. Transforms use S1-mini.
+
+### Cleanup benchmark on Apple M5 Pro
+
+On macOS 27.3, an optimized headless build processed 16 short synthetic English transcripts per
+engine through Tinycast's final cleanup path with Parakeet Ultra selected as the transcript source.
+The first transcript had no recording lead time. The next 15 allowed 1.5 seconds for recording-time
+preparation. Timings start when the transcript is ready and include Tinycast's rules and edit checks.
+Engine selection does not imply model inference on every input.
+
+| Engine | First result | Median with preparation | Exact text matches | Idle footprint | Increase over baseline |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Advanced | 17.3 ms | 5.7 ms | 14/16 | 8.3 MB | 3.6 MB |
+| Hex v3.1 | 218.9 ms | 12.0 ms | 13/16 | 11.2 MB | 6.5 MB |
+| Emberon-2 Q4 | 9.4 ms | 48.5 ms | 8/16 | 11.5 MB | 6.8 MB |
+
+Memory is the physical footprint of the benchmark process and its children 65 seconds after the
+last transcript. Each run started near 4.7 MB and ended with zero children. The benchmark omits
+the menu bar UI and speech recognition. Exact matching counts punctuation and number formatting.
+Hex resolved both the recipient and number corrections. Advanced left both corrections in the text.
+Hex's three misses preserved the intended time, amount or number with different formatting.
+
+Run `Scripts/benchmark-cleanup.sh` to repeat the comparison using isolated benchmark settings.
+The [per-transcript results](../benchmarks/dictation-cleanup-m5-pro.csv) include the expected text,
+actual output and latency for every case.
+
+### Smart engines
+
 Smart cleanup is opt-in. Its engine defaults to Emberon-2 Q4, with Apple Intelligence,
-S1-mini by Superwhisper, and S1-ASR-Cleanup available as alternatives. S1-ASR-Cleanup is Daniel Rosehill's fine-tune of
+Hex v3.1, S1-mini by Superwhisper, and S1-ASR-Cleanup available as alternatives. S1-ASR-Cleanup is Daniel Rosehill's fine-tune of
 S1-mini by Superwhisper for dictation with paragraph breaks. Each Q4_K_M download has its own
 file in the shared caches, pinned to a repository revision and checked against its SHA-256 digest. The app
 bundles a pinned, statically linked llama.cpp server under `Contents/Helpers/TinycastCleanup`.

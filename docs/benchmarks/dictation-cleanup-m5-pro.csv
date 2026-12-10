@@ -1,0 +1,65 @@
+engine,start,input,reference,output,exact_match,milliseconds
+Advanced,cold,"Um, send Ana the agenda.",Send Ana the agenda.,Send Ana the agenda.,True,17.289
+Advanced,prewarmed,Send the the agenda.,Send the agenda.,Send the agenda.,True,5.25
+Advanced,prewarmed,I I I will send the agenda.,I will send the agenda.,I will send the agenda.,True,6.234
+Advanced,prewarmed,"Send it on Friday, no sorry, Monday.",Send it on Monday.,Send it on Monday.,True,5.826
+Advanced,prewarmed,"Please send the draft to Mira, actually send the draft to Leo.",Please send the draft to Leo.,"Please send the draft to Mira, actually send the draft to Leo.",False,6.923
+Advanced,prewarmed,We should meet at nine thirty in the morning.,We should meet at 9:30 AM.,We should meet at 9:30 AM.,True,5.186
+Advanced,prewarmed,Email ana at example dot com.,Email ana@example.com.,Email ana@example.com.,True,6.316
+Advanced,prewarmed,The total is forty-five dollars.,The total is $45.,The total is $45.,True,6.531
+Advanced,prewarmed,"Set the limit to fifteen, sorry, fifty.",Set the limit to 50.,"Set the limit to fifteen, sorry, fifty.",False,5.85
+Advanced,prewarmed,It was very very good.,It was very very good.,It was very very good.,True,5.669
+Advanced,prewarmed,She had had enough.,She had had enough.,She had had enough.,True,5.149
+Advanced,prewarmed,Keep the --dry-run flag.,Keep the --dry-run flag.,Keep the --dry-run flag.,True,5.228
+Advanced,prewarmed,Don't send the draft.,Don't send the draft.,Don't send the draft.,True,5.472
+Advanced,prewarmed,"If the build fails, start over.","If the build fails, start over.","If the build fails, start over.",True,4.657
+Advanced,prewarmed,"Call Ana.
+
+Send the agenda.","Call Ana.
+
+Send the agenda.","Call Ana.
+
+Send the agenda.",True,7.922
+Advanced,prewarmed,The report is ready.,The report is ready.,The report is ready.,True,5.304
+Hex v3.1,cold,"Um, send Ana the agenda.",Send Ana the agenda.,Send Ana the agenda.,True,218.948
+Hex v3.1,prewarmed,Send the the agenda.,Send the agenda.,Send the agenda.,True,9.74
+Hex v3.1,prewarmed,I I I will send the agenda.,I will send the agenda.,I will send the agenda.,True,10.731
+Hex v3.1,prewarmed,"Send it on Friday, no sorry, Monday.",Send it on Monday.,Send it on Monday.,True,11.973
+Hex v3.1,prewarmed,"Please send the draft to Mira, actually send the draft to Leo.",Please send the draft to Leo.,Please send the draft to Leo.,True,14.067
+Hex v3.1,prewarmed,We should meet at nine thirty in the morning.,We should meet at 9:30 AM.,We should meet at 9:30 in the morning.,False,13.952
+Hex v3.1,prewarmed,Email ana at example dot com.,Email ana@example.com.,Email ana@example.com.,True,12.106
+Hex v3.1,prewarmed,The total is forty-five dollars.,The total is $45.,The total is forty-five dollars.,False,12.491
+Hex v3.1,prewarmed,"Set the limit to fifteen, sorry, fifty.",Set the limit to 50.,Set the limit to fifty.,False,13.963
+Hex v3.1,prewarmed,It was very very good.,It was very very good.,It was very very good.,True,10.108
+Hex v3.1,prewarmed,She had had enough.,She had had enough.,She had had enough.,True,10.639
+Hex v3.1,prewarmed,Keep the --dry-run flag.,Keep the --dry-run flag.,Keep the --dry-run flag.,True,9.151
+Hex v3.1,prewarmed,Don't send the draft.,Don't send the draft.,Don't send the draft.,True,10.022
+Hex v3.1,prewarmed,"If the build fails, start over.","If the build fails, start over.","If the build fails, start over.",True,13.511
+Hex v3.1,prewarmed,"Call Ana.
+
+Send the agenda.","Call Ana.
+
+Send the agenda.","Call Ana.
+
+Send the agenda.",True,12.445
+Hex v3.1,prewarmed,The report is ready.,The report is ready.,The report is ready.,True,6.453
+Emberon-2 Q4,cold,"Um, send Ana the agenda.",Send Ana the agenda.,Send Ana the agenda.,True,9.408
+Emberon-2 Q4,prewarmed,Send the the agenda.,Send the agenda.,Send the the agenda.,False,2345.137
+Emberon-2 Q4,prewarmed,I I I will send the agenda.,I will send the agenda.,I I I will send the agenda.,False,47.584
+Emberon-2 Q4,prewarmed,"Send it on Friday, no sorry, Monday.",Send it on Monday.,"Send it on Friday, no sorry, Monday.",False,44.758
+Emberon-2 Q4,prewarmed,"Please send the draft to Mira, actually send the draft to Leo.",Please send the draft to Leo.,"Please send the draft to Mira, actually send the draft to Leo.",False,53.578
+Emberon-2 Q4,prewarmed,We should meet at nine thirty in the morning.,We should meet at 9:30 AM.,We should meet at 9:30 AM.,True,22.259
+Emberon-2 Q4,prewarmed,Email ana at example dot com.,Email ana@example.com.,Email Ana at example.com.,False,52.891
+Emberon-2 Q4,prewarmed,The total is forty-five dollars.,The total is $45.,The total is $45.,True,15.358
+Emberon-2 Q4,prewarmed,"Set the limit to fifteen, sorry, fifty.",Set the limit to 50.,"Set the limit to fifteen, sorry, fifty.",False,7.727
+Emberon-2 Q4,prewarmed,It was very very good.,It was very very good.,"It was very, very good.",False,52.315
+Emberon-2 Q4,prewarmed,She had had enough.,She had had enough.,She had had enough.,True,51.68
+Emberon-2 Q4,prewarmed,Keep the --dry-run flag.,Keep the --dry-run flag.,Keep the --dry-run flag.,True,48.493
+Emberon-2 Q4,prewarmed,Don't send the draft.,Don't send the draft.,Don't send the draft.,True,38.447
+Emberon-2 Q4,prewarmed,"If the build fails, start over.","If the build fails, start over.","If the build fails, start over.",True,56.696
+Emberon-2 Q4,prewarmed,"Call Ana.
+
+Send the agenda.","Call Ana.
+
+Send the agenda.",Call Ana. Send the agenda.,False,59.279
+Emberon-2 Q4,prewarmed,The report is ready.,The report is ready.,The report is ready.,True,45.032
