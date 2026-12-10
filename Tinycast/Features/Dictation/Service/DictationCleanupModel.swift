@@ -3,6 +3,10 @@ import Darwin
 import Foundation
 import NaturalLanguage
 
+enum HexCleanupStyle: String, Sendable, CaseIterable {
+    case polished, casual, verbatim
+}
+
 @MainActor
 @Observable
 final class DictationCleanupModel {
@@ -126,6 +130,41 @@ final class DictationCleanupModel {
 
     @ObservationIgnored private lazy var hex = CleanupV3Engine(directory: modelURL(.hexV31))
     @ObservationIgnored private var hexActive = false
+    @ObservationIgnored private var hexRetryAfter: ContinuousClock.Instant?
+    @ObservationIgnored private var hexInstall: Task<Void, Never>?
+    @ObservationIgnored private var hexIdle: DictationIdleRelease = .never
+
+    func setHexIdleRelease(_ policy: DictationIdleRelease) {
+        hexIdle = policy
+        if hexActive { releaseWhenUnused() }
+    }
+
+    func cancelHexDownload() {
+        hexInstall?.cancel()
+    }
+
+    private func prepareHex() {
+        if isInstalled(.hexV31) {
+            hexActive = true
+            hex.prepare()
+        } else if hexInstall == nil && downloading == nil && (hexRetryAfter.map { $0 <= .now } ?? true) {
+            hexInstall = Task(priority: .utility) { [weak self] in
+                guard let self else { return }
+                defer { hexInstall = nil }
+                do {
+                    try Task.checkCancellation()
+                    try await download(.hexV31)
+                    try Task.checkCancellation()
+                    hexRetryAfter = nil
+                    hexActive = true
+                    hex.prepare()
+                    releaseWhenUnused()
+                } catch {
+                    if !Task.isCancelled { hexRetryAfter = .now + .seconds(60) }
+                }
+            }
+        }
+    }
 
     init() {
         for variant in Variant.allCases where FileManager.default.fileExists(atPath: modelURL(variant).path) {
@@ -155,18 +194,32 @@ final class DictationCleanupModel {
             downloading = nil
             downloadID = nil
         }
-        let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        defer { try? FileManager.default.removeItem(at: temporary) }
         let session = Self.makeSession()
         defer { session.invalidateAndCancel() }
-        let response = try await DictationModelDownloader.downloadFile(
-            from: variant.downloadURL, to: temporary, using: session
-        ) { [weak self] received in
+        let progress: @Sendable (Int64) -> Void = { [weak self] received in
             Task { @MainActor in
                 guard let self, self.downloadID == current else { return }
                 self.downloadedBytes = max(self.downloadedBytes, min(received, variant.downloadBytes))
             }
         }
+        if variant == .hexV31 {
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            let archive = directory.appending(path: "HexCleanupTagger-3-macos.zip.partial")
+            try await HexArchiveTransfer.fetch(archive, using: session, progress: progress)
+            do { try await Self.validate(archive, checksum: variant.checksum) }
+            catch {
+                if !Task.isCancelled { try? FileManager.default.removeItem(at: archive) }
+                throw error
+            }
+            try await Self.installHex(archive: archive, destination: modelURL(variant))
+            try? FileManager.default.removeItem(at: archive)
+            installed.insert(variant)
+            return
+        }
+        let temporary = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: temporary) }
+        let response = try await DictationModelDownloader.downloadFile(
+            from: variant.downloadURL, to: temporary, using: session, onProgress: progress)
         try Task.checkCancellation()
         downloadedBytes = variant.downloadBytes
         guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
@@ -174,11 +227,6 @@ final class DictationCleanupModel {
         try Task.checkCancellation()
         try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
         let destination = modelURL(variant)
-        if variant == .hexV31 {
-            try await Self.installHex(archive: temporary, destination: destination)
-            installed.insert(variant)
-            return
-        }
         if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
         try FileManager.default.moveItem(at: temporary, to: destination)
         installed.insert(variant)
@@ -204,9 +252,9 @@ final class DictationCleanupModel {
         }
     }
 
-    func cleanHex(_ text: String, asr: CleanupV3Asr, protectedTerms: [String]) async throws -> String {
+    func cleanHex(_ text: String, asr: CleanupV3Asr, style: HexCleanupStyle, protectedTerms: [String]) async throws -> String {
         try Task.checkCancellation()
-        guard isInstalled(.hexV31), !busy else { return text }
+        guard style != .verbatim, isInstalled(.hexV31), !busy else { return text }
         requestVariant = .hexV31
         hexActive = true
         defer {
@@ -214,7 +262,7 @@ final class DictationCleanupModel {
             releaseWhenUnused()
         }
         let generation = stopGeneration
-        let result = await hex.clean(text, asr: asr, protectedTerms: protectedTerms)
+        let result = await hex.clean(text, asr: asr, casual: style == .casual, protectedTerms: protectedTerms)
         try Task.checkCancellation()
         guard generation == stopGeneration else { throw CancellationError() }
         return result ?? text
@@ -271,10 +319,7 @@ final class DictationCleanupModel {
         idleTask = nil
         warmupTask?.cancel()
         if variant == .hexV31 {
-            if isInstalled(variant) {
-                hexActive = true
-                hex.prepare()
-            }
+            prepareHex()
             return
         }
         warmupTask = Task(priority: .utility) { [weak self] in
@@ -421,6 +466,17 @@ final class DictationCleanupModel {
         idleTask?.cancel()
         idleTask = nil
         guard recordingVariant == nil, !busy else { return }
+        if hexActive && server == nil {
+            releaseAfterRecording = false
+            guard let delay = hexIdle.delay else { return }
+            if delay == .zero { stopProcess(); return }
+            idleTask = Task { [weak self] in
+                do { try await Task.sleep(for: delay) } catch { return }
+                guard let self, recordingVariant == nil, !busy else { return }
+                stopProcess()
+            }
+            return
+        }
         if releaseAfterRecording {
             releaseAfterRecording = false
             stopProcess()
@@ -435,11 +491,13 @@ final class DictationCleanupModel {
     }
 
     func stopIfModelChanged(to variant: Variant?) {
+        if variant != .hexV31 { cancelHexDownload() }
         let current = requestVariant ?? server?.variant ?? recordingVariant ?? (hexActive ? .hexV31 : nil)
         if let current, current != variant { stop() }
     }
 
     func stop() {
+        cancelHexDownload()
         stopGeneration += 1
         warmupTask?.cancel()
         warmupTask = nil

@@ -39,6 +39,13 @@ struct DictationWritingSettingsView: View {
                         DictationCleanupLevelPicker(mode: $settings.dictationCleanupMode)
                         if settings.dictationCleanupMode == .smart || settings.dictationAutoTransform {
                             modelCard
+                            if writing.selectedLocalModel == .hexV31 && settings.dictationSmartCleanup {
+                                Picker("Cleanup style", selection: $settings.dictationHexStyle) {
+                                    Text("Polished").tag(HexCleanupStyle.polished)
+                                    Text("Casual").tag(HexCleanupStyle.casual)
+                                    Text("As spoken").tag(HexCleanupStyle.verbatim)
+                                }
+                            }
                         }
                     }
                     .padding(.vertical, Theme.Spacing.sm)
@@ -153,6 +160,7 @@ struct DictationWritingSettingsView: View {
         .onDisappear {
             operation?.cancel(); download?.cancel()
         }
+        .onChange(of: settings.dictationHexStyle) { clearPreview() }
         .onChange(of: settings.dictationCleanupEngine) { clearPreview() }
         .onChange(of: settings.dictationSmartCleanup) { clearPreview() }
         .onChange(of: settings.dictationAdvancedCleanup) { clearPreview() }
@@ -204,7 +212,7 @@ struct DictationWritingSettingsView: View {
                     Text(Double(writing.cleanup.downloadedBytes) / Double(model.downloadBytes),
                          format: .percent.precision(.fractionLength(0)))
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    Button("Cancel") { download?.cancel() }.buttonStyle(.link)
+                    Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }.buttonStyle(.link)
                 }
             } else {
                 if let model, !installed {
@@ -375,7 +383,7 @@ struct DictationWritingSettingsView: View {
             subtitle: String(localized: "English only. \(size) download.")
         ) {
             if writing.cleanup.downloading == model {
-                Button("Cancel") { download?.cancel() }
+                Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }
             } else if writing.cleanup.isInstalled(model) {
                 Button(role: .destructive) {
                     do { try writing.cleanup.remove(model) } catch {

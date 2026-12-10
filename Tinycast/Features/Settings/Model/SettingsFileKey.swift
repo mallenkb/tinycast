@@ -77,6 +77,7 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case dictationIdleIndicator = "dictation.idleIndicator"
     case dictationModel = "dictation.model"
     case dictationUsesApple = "dictation.useApple"
+    case dictationHexStyle = "dictation.hexStyle"
     case dictationCleanupEngine = "dictation.cleanupEngine"
     case dictationSmartCleanup = "dictation.smartCleanup"
     case dictationAdvancedCleanup = "dictation.advancedCleanup"

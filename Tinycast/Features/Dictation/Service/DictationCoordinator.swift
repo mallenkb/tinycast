@@ -430,8 +430,11 @@ final class DictationCoordinator {
         }
         await panel.waitForCardToClose()
         guard token == current, !Task.isCancelled else { return }
-        let isEnglish = englishOverride(
-            model: usedApple ? nil : recording.source.model, language: recording.source.language)
+        let sourceModel = usedApple ? nil : recording.source.model
+        let english = englishOverride(model: sourceModel, language: recording.source.language)
+        let hexSelected = cleanupMode == .smart && usesHexCleanup()
+        let isEnglish = hexSelected
+            ? Self.hexUsesEnglish(model: sourceModel, language: recording.source.language) : english
         let followsFocus = shortcutMode != nil
         let kind = settings.dictationFormatsByApp
             ? DictationAppDetector.kind(
@@ -439,13 +442,14 @@ final class DictationCoordinator {
                 webApps: settings.dictationDetectsWebApps, terminalAgents: settings.dictationDetectsTerminalAgents)
             : .document
         let format = settings.dictationFormatsByApp ? settings.dictationAppFormats[kind] : .full
-        let cleaned = if format == .plain && cleanupMode != .off {
+        let cleaned = if hexSelected {
+            transcript
+        } else if format == .plain && cleanupMode != .off {
             await DictationLocalCleanup.clean(transcript, mode: .basic, isEnglish: isEnglish)
         } else {
             await cleanTranscript(transcript, isEnglish: isEnglish)
         }
         guard token == current, !Task.isCancelled else { return }
-        let sourceModel = usedApple ? nil : recording.source.model
         let processed = await processTranscript?(cleaned, recognition, kind, format, isEnglish, sourceModel) ?? cleaned
         guard token == current, !Task.isCancelled else { return }
         if followsFocus, injector.isDelivering {
@@ -777,6 +781,15 @@ final class DictationCoordinator {
         }
     }
 
+    static func hexUsesEnglish(model: DictationModel?, language: String?) -> Bool {
+        guard let model else {
+            let locale = Locale.preferredLanguages.first.map(Locale.init(identifier:)) ?? .current
+            return locale.language.languageCode == .english
+        }
+        if model.isEnglishOnly || (model.isCohere && language == nil) { return true }
+        return language == DictationLanguage.english.rawValue
+    }
+
     private func englishOverride(model: DictationModel?, language: String?) -> Bool? {
         if model?.isEnglishOnly == true {
             true
@@ -1070,7 +1083,6 @@ final class DictationCoordinator {
     private func cleanTranscript(_ transcript: String, isEnglish: Bool?) async -> String {
         let prepared = preparedCleanup
         preparedCleanup.removeAll()
-        if cleanupMode == .smart, usesHexCleanup() { return transcript }
         return await DictationLocalCleanup.clean(transcript, mode: cleanupMode, isEnglish: isEnglish, prepared: prepared)
     }
 

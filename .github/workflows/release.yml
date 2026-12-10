@@ -70,6 +70,8 @@ jobs:
           printf '%s\n' "$TINYCAST_XCODE_VERSION"
           [[ "$TINYCAST_XCODE_VERSION" =~ ^Xcode\ 27\. ]]
           if ! command -v swiftlint >/dev/null; then brew install swiftlint; fi
+      - name: Prepare universal Hex cleanup build
+        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
       - name: Validate sources
         run: |
           set -euo pipefail

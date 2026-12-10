@@ -66,7 +66,8 @@ nonisolated enum CleanupV3ModelStore {
             return false
         }
         guard let runtimeData = try? Data(contentsOf: folder.appendingPathComponent(runtimeName)),
-              (try? CleanupV3Config.parse(runtimeData)) != nil else {
+              let config = try? JSONSerialization.jsonObject(with: runtimeData) as? [String: Any],
+              config["schema_version"] as? Int == 3 else {
             return false
         }
         return isDirectory(folder.appendingPathComponent(packageName), fileManager: fm)

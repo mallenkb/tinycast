@@ -316,7 +316,8 @@ struct DictationSettingsView: View {
     }
 
     @ViewBuilder private var languagePicker: some View {
-        if let model = usesModel, model.isQwen || model.isCohere, coordinator.models.isInstalled(model) {
+        if let model = usesModel, coordinator.models.isInstalled(model),
+           model.isQwen || model.isCohere || (!model.isEnglishOnly && settings.dictationCleanupEngine == "hexV31") {
             Picker(selection: languageBinding) {
                 if model.isCohere {
                     Text(verbatim: DictationLanguage.english.displayName(locale: .current)).tag("")

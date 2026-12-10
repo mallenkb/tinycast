@@ -2,22 +2,31 @@ import Foundation
 
 @main
 enum DictationHexTest {
-    static func main() async {
-        for input in ["12,300", "one two three", "minus thirty-five point six", "Seven hundred and six."] {
-            precondition(CleanupV3ITN.containsOnlyNumbers(input))
-        }
-        for input in ["and", "send 12", "call Ana", "5kg", "just one", ""] {
-            precondition(!CleanupV3ITN.containsOnlyNumbers(input))
-        }
-        let terms = CleanupV3ProtectedTerms(["Ada Lovelace"])
-        precondition(terms.contains("Ada,") && terms.contains("LOVELACE"))
-        precondition(!terms.contains("agenda"))
+    struct Reference: Decodable {
+        let text: String
+        let asr: CleanupV3Asr
+        let casual: Bool
+        let terms: [String]
+        let rendered: String
+    }
+
+    static func main() async throws {
+        precondition(CleanupV3Budget.forText("one line", loaded: false).duration == 1)
+        precondition(CleanupV3Budget.forText("one line", loaded: true).duration == 0.35)
         let missing = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
-        let engine = CleanupV3Engine(directory: missing)
-        let numbers = await engine.clean("minus thirty-five", asr: .parakeet)
-        precondition(numbers == "minus thirty-five")
-        let unavailable = await engine.clean("send the the agenda", asr: .parakeet)
+        let unavailable = await CleanupV3Engine(directory: missing).clean("send the the agenda", asr: .parakeet)
         precondition(unavailable == nil)
-        print("Passed numbers-only and unavailable-model checks")
+        guard CommandLine.arguments.count == 3 else { return }
+        let engine = CleanupV3Engine(directory: URL(filePath: CommandLine.arguments[1]))
+        let data = try Data(contentsOf: URL(filePath: CommandLine.arguments[2]))
+        let cases = try JSONDecoder().decode([Reference].self, from: data)
+        precondition(!cases.isEmpty)
+        for reference in cases {
+            let result = await engine.clean(
+                reference.text, asr: reference.asr, casual: reference.casual, protectedTerms: reference.terms)
+            precondition(result?.utf8.elementsEqual(reference.rendered.utf8) == true, "Desktop cleanup parity failed")
+        }
+        engine.unload()
+        print("Matched all \(cases.count) desktop cleanup references")
     }
 }

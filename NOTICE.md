@@ -452,7 +452,8 @@ SOFTWARE.
 
 ## Hex Cleanup Tagger runtime
 
-Adapted from anomalyco/hex at 04c89c860ea0da45e2e8f349cf4646582aceedb4.
+Dependency notices for the native runtime ship in HexCleanup-LICENSE.txt.
+The Rust decoder, tokenizer, post-processing rules and Swift Core ML bridge come from anomalyco/hex at 04c89c860ea0da45e2e8f349cf4646582aceedb4.
 
 MIT License
 

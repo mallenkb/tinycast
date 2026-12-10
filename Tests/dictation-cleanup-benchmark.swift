@@ -41,6 +41,8 @@ import Darwin
         settings.dictationCleanupMode = model == nil ? .advanced : .smart
         settings.dictationAutoTransform = false
         settings.dictationUsesApple = false
+        settings.dictationHexStyle = .polished
+        settings.dictationLanguage = DictationLanguage.english.rawValue
         settings.dictationModel = .ultra
         settings.dictationCleanupEngine = name
         let cleanup = DictationCleanupModel()
@@ -74,5 +76,10 @@ import Darwin
         guard bytes >= 0 else { throw POSIXError(.EIO) }
         let pids = children.prefix(Int(bytes) / MemoryLayout<pid_t>.size).filter { $0 > 0 }
         print("IDLE", footprint() + pids.reduce(0) { $0 + footprint($1) }, "CHILDREN", pids.count)
+        if model == .hexV31 {
+            cleanup.setHexIdleRelease(.afterDictation)
+            try await Task.sleep(for: .seconds(5))
+            print("RELEASED", footprint())
+        }
     }
 }

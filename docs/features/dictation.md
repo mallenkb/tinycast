@@ -394,12 +394,25 @@ A take-back and its replacement stay together across model sections. If the spea
 a previously prepared section, Tinycast processes that section again after recording stops.
 When the whole correction exceeds the engine's section limit, Advanced handles it locally.
 
-Hex v3.1 is an optional 30.4 MB download for English dictation. Tinycast verifies the archive and
-compiles the model on installation. It warms the CPU-only Core ML model during recording and runs
-Hex's schema-3 decoder on the final transcript, using the recognizer family and words from the
-dictation dictionary. Numbers-only dictation passes through unchanged. A missing model, timeout or
-failed line preserves the whole input. Ending a recording
-unloads the weights. Standalone cleanup previews unload after 60 seconds idle. Transforms use S1-mini.
+### Hex desktop cleanup
+
+Choose Hex v3.1 under Smart cleanup. An English capture starts the 30.4 MB model download if
+needed. An interrupted download resumes, and a failed automatic download waits a minute before
+retrying. Installation verifies the pinned SHA-256 and compiles the model for Core ML.
+
+Tinycast runs Hex desktop's Rust tokenizer, schema-3 decoder, safety rules and post-processing
+with its CPU-only Swift Core ML bridge. Polished and Casual select the model's corresponding
+style. As spoken bypasses the tagger. For multilingual recognizers select English under Language.
+Auto passes through, except on Nano where the empty selection explicitly means English. Apple
+Dictation uses the preferred language. A missing model, expired deadline or failed line keeps the
+whole transcript. Dictionary entries supply the vocabulary. A separate, explicitly enabled
+after-dictation transform can still run on the result.
+
+The worker stays warm across recordings by default. An explicit dictation idle-release setting
+applies to Hex as well. Disabling the engine or quitting releases the model.
+The pinned [desktop source](https://github.com/anomalyco/hex/tree/04c89c860ea0da45e2e8f349cf4646582aceedb4/src/dictation/cleanup)
+is the reference for the cleanup stage. Run `Scripts/compare-hex-cleanup.sh` with the Hex CLI,
+model directory and built Tinycast app to repeat the 126 output comparisons against Hex 3.7.0.
 
 ### Cleanup benchmark on Apple M5 Pro
 
@@ -412,11 +425,12 @@ Engine selection does not imply model inference on every input.
 | Engine | First result | Median with preparation | Exact text matches | Idle footprint | Increase over baseline |
 | --- | ---: | ---: | ---: | ---: | ---: |
 | Advanced | 17.3 ms | 5.7 ms | 14/16 | 8.3 MB | 3.6 MB |
-| Hex v3.1 | 218.9 ms | 12.0 ms | 13/16 | 11.2 MB | 6.5 MB |
+| Hex v3.1 (desktop) | 716.2 ms | 9.4 ms | 13/16 | 14.4 MB | 9.9 MB |
 | Emberon-2 Q4 | 9.4 ms | 48.5 ms | 8/16 | 11.5 MB | 6.8 MB |
 
 Memory is the physical footprint of the benchmark process and its children 65 seconds after the
-last transcript. Each run started near 4.7 MB and ended with zero children. The benchmark omits
+last transcript. Each run started near 4.6 MB and ended with zero children. The Hex row comes from a second run
+with the desktop runtime. Its footprint was 13.9 MB five seconds after explicitly unloading. The benchmark omits
 the menu bar UI and speech recognition. Exact matching counts punctuation and number formatting.
 Hex resolved both the recipient and number corrections. Advanced left both corrections in the text.
 Hex's three misses preserved the intended time, amount or number with different formatting.
