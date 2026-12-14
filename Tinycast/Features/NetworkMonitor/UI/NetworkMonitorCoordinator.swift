@@ -44,14 +44,10 @@ final class NetworkMonitorCoordinator {
         guard enabled != (sampling != nil) else { return }
         if enabled {
             sampling = Task { [weak self] in
-                while !Task.isCancelled {
-                    if let snapshot = await NetworkSampler.snapshot(), !Task.isCancelled {
-                        self?.record(snapshot)
-                    }
-                    if let self, self.needsLoad {
-                        await self.load()
-                    }
-                    try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(100))
+                await NetworkSampler.run { [weak self] snapshot in
+                    guard let self, !Task.isCancelled else { return }
+                    if let snapshot { record(snapshot) }
+                    if needsLoad { await load() }
                 }
             }
             if visible { startReading() }
