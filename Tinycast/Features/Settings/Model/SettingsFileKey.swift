@@ -6,6 +6,7 @@ enum SettingsFileKey: String, CaseIterable, Sendable {
     case launcherShortcut = "general.launcherShortcut"
     case launchAtLogin = "general.launchAtLogin"
     case showInMenuBar = "general.showInMenuBar"
+    case networkMonitorEnabled = "general.networkMonitorEnabled"
     case automaticallyCheckForUpdates = "general.automaticallyCheckForUpdates"
     case popToRootTimeout = "general.popToRootSeconds"
     case escapeKeyBehavior = "general.escapeKeyBehavior"

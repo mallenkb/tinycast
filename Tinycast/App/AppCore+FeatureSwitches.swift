@@ -26,6 +26,9 @@ extension AppCore {
 
     private static let featureSwitches: [FeatureSwitch] = [
         FeatureSwitch(
+            { _ = $0.networkMonitorEnabled },
+            apply: { $0.networkMonitor.setEnabled($0.settings.networkMonitorEnabled) }),
+        FeatureSwitch(
             { _ = $0.automaticallyCheckForUpdates },
             apply: { $0.updateCoordinator.applyAutomaticChecking() }),
         FeatureSwitch(

@@ -91,6 +91,7 @@ update caches and download URLs from other repositories.
 | Automation | Run custom shell commands, Apple Shortcuts, quicklinks, deeplinks, and Raycast extensions |
 | Mac controls | Manage windows, navigate windows, and run system actions |
 | Calendar | View upcoming meetings and join them from the palette |
+| Network monitor | See live speeds, active apps and daily data usage from the menu bar |
 | AI and dictation | Use configurable AI providers, text Quick Actions, and dictation |
 | Backup | Export settings or import a setup from Raycast |
 

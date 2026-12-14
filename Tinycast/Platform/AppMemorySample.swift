@@ -69,7 +69,8 @@ struct AppMemorySample: Sendable {
             let length = path.withUnsafeMutableBytes { proc_pidpath(child, $0.baseAddress, UInt32($0.count)) }
             guard length > 0, let executablePath = String(bytes: path.prefix(Int(length)), encoding: .utf8) else { continue }
             let executable = URL(filePath: executablePath)
-            guard executable.pathComponents.starts(with: directory) else { continue }
+            guard executable.pathComponents.starts(with: directory) || executablePath == "/usr/bin/nettop"
+            else { continue }
             var usage = rusage_info_v4()
             let status = withUnsafeMutableBytes(of: &usage) {
                 proc_pid_rusage(child, RUSAGE_INFO_V4, $0.baseAddress!.assumingMemoryBound(to: rusage_info_t?.self))

@@ -134,6 +134,9 @@ enum SettingsSearchCatalog {
             .generalGeneral, "Show in menu bar",
             keywords: ["menubar", "status item", "icon", "hide"]),
         .init(
+            .generalGeneral, "Network monitor",
+            keywords: ["bandwidth", "traffic", "internet", "upload", "download", "usage", "menubar"]),
+        .init(
             .generalGeneral, "Automatically check for updates",
             keywords: ["software", "update", "automatic", "disable", "popup"]),
         .init(

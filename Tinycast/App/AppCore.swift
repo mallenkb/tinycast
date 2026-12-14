@@ -94,6 +94,7 @@ final class AppCore {
     @ObservationIgnored private(set) lazy var weatherCoordinator = WeatherCoordinator(core: self)
     let regionNumberFormat = RegionNumberFormatMonitor()
     let calendarStore = CalendarStore(defaults: AppPaths.preferences)
+    let networkMonitor = NetworkMonitorCoordinator()
     let meetingClock = MeetingClock()
     let updateChecker = UpdateCheckStore()
     let supportReminders: SupportReminderStore
@@ -563,6 +564,7 @@ final class AppCore {
             // Unconditional: a disabled feature has to take its command rows down with it.
             snippetCoordinator.applySnippetsLauncherPresence()
 
+            networkMonitor.setEnabled(settings.networkMonitorEnabled)
             observeFeatureSwitches()
 
             // First launch binds no hotkey, so guide once; the marker is written at show-time.

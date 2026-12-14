@@ -96,6 +96,10 @@ final class AppSettings {
         }
     }
 
+    var networkMonitorEnabled: Bool {
+        didSet { Stored.networkMonitorEnabled.store(networkMonitorEnabled, in: defaults) }
+    }
+
     /// The launcher icon's visibility; dragging the icon out of the menu bar turns it off.
     var showInMenuBar: Bool {
         didSet { Stored.showInMenuBar.store(showInMenuBar, in: defaults) }
@@ -679,6 +683,7 @@ final class AppSettings {
         clipboardDefaultAction = Stored.clipboardDefaultAction.load(from: defaults)
         launchAtLogin = Stored.launchAtLogin.load(from: defaults)
         showInMenuBar = Stored.showInMenuBar.load(from: defaults)
+        networkMonitorEnabled = Stored.networkMonitorEnabled.load(from: defaults)
         automaticallyCheckForUpdates = Stored.automaticallyCheckForUpdates.load(from: defaults)
         hyperKey = Stored.hyperKey.load(from: defaults)
         hyperKeyIncludesShift = Stored.hyperKeyIncludesShift.load(from: defaults)
@@ -824,6 +829,7 @@ private enum Stored {
         Key.clipboardDefaultAction.rawValue, default: .paste)
     static let launchAtLogin = Preference<Bool>(Key.launchAtLogin.rawValue, default: true)
     static let showInMenuBar = Preference<Bool>(Key.showInMenuBar.rawValue, default: true)
+    static let networkMonitorEnabled = Preference<Bool>(Key.networkMonitorEnabled.rawValue, default: false)
     static let automaticallyCheckForUpdates = Preference<Bool>(
         Key.automaticallyCheckForUpdates.rawValue, default: true)
     static let hyperKey = Preference<HyperKeyPhysicalKey>(Key.hyperKey.rawValue, default: .none)

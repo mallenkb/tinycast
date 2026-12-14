@@ -17,6 +17,7 @@ extension SettingsBackup.SettingsData {
             emojiSkinTone: s.emojiSkinTone.rawValue,
             emojiGridColumns: s.emojiGridColumns.rawValue,
             showInMenuBar: s.showInMenuBar,
+            networkMonitorEnabled: s.networkMonitorEnabled,
             automaticallyCheckForUpdates: s.automaticallyCheckForUpdates,
             popToRootSeconds: s.popToRootTimeout.rawValue,
             escapeKeyBehavior: s.escapeKeyBehavior.rawValue,
@@ -131,6 +132,9 @@ extension SettingsBackup.SettingsData {
         if let raw = s.emojiGridColumns, let columns = EmojiGridColumns(rawValue: raw) {
             settings.emojiGridColumns = columns
             count += 1
+        }
+        if let enabled = s.networkMonitorEnabled {
+            settings.networkMonitorEnabled = enabled
         }
         if let show = s.showInMenuBar {
             settings.showInMenuBar = show

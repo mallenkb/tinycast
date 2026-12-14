@@ -45,7 +45,6 @@ struct TinycastApp: App {
 
     private let appName = Bundle.main.appDisplayName
 
-    /// Two independent items: one preference each, no state either can read off the other.
     var body: some Scene {
         MenuBarExtra(isInserted: menuBarInsertion) {
             MenuBarMenu(appName: appName)
@@ -53,6 +52,13 @@ struct TinycastApp: App {
             MenuBarLabel(appName: appName)
         }
         .commands { menuBarCommands }
+
+        MenuBarExtra(isInserted: networkInsertion) {
+            NetworkMonitorView().environment(AppCore.shared.networkMonitor)
+        } label: {
+            NetworkStatusLabel().environment(AppCore.shared.networkMonitor)
+        }
+        .menuBarExtraStyle(.window)
 
         MenuBarExtra(isInserted: calendarMenuBarInsertion) {
             CalendarMenuBarContent()
@@ -73,7 +79,17 @@ struct TinycastApp: App {
             })
     }
 
-    /// Writes through `AppSettings`: dragging the item out must stop the clock and move the picker.
+    private var networkInsertion: Binding<Bool> {
+        let settings = AppCore.shared.settings
+        let enabled = settings.networkMonitorEnabled
+        return Binding(
+            get: { enabled },
+            set: { value in
+                guard settings.networkMonitorEnabled != value else { return }
+                settings.networkMonitorEnabled = value
+            })
+    }
+
     private var calendarMenuBarInsertion: Binding<Bool> {
         let settings = AppCore.shared.settings
         let isInserted = settings.calendarMenuBarDisplay != .disabled && !isCalendarMenuBarHiddenWhenEmpty
