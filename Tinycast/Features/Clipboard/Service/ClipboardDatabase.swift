@@ -89,8 +89,6 @@ final class ClipboardDatabase {
     init(directory: URL) {
         imagesDir = directory.appendingPathComponent("images", isDirectory: true)
         url = directory.appendingPathComponent("clipboard.sqlite3")
-        try? FileManager.default.createDirectory(at: imagesDir, withIntermediateDirectories: true)
-        open()
     }
 
     // Isolated so teardown may touch the main-actor pointers; the release is already on main.
@@ -103,6 +101,7 @@ final class ClipboardDatabase {
     /// Idempotent, so the coordinator can re-open the file when the feature is switched back on.
     func open() {
         guard db == nil else { return }
+        try? FileManager.default.createDirectory(at: imagesDir, withIntermediateDirectories: true)
         if openDatabase() { return }
         // Captured, not authored: discard a corrupt or outdated database and start over.
         close()

@@ -8,6 +8,7 @@ struct ClipboardCoordinatorTests {
     static var passes = 0
 
     static func main() async throws {
+        try quickLook()
         await followsEditedEntry()
         try await writeFailureKeepsHistoryAndClipboard()
         await closedStoreIsNotDeletion()
@@ -17,6 +18,23 @@ struct ClipboardCoordinatorTests {
         await cancelledAndEmptyEditsChangeNothing()
         print("\(passes) passed, \(failures) failed")
         if failures > 0 { exit(1) }
+    }
+
+    static func quickLook() throws {
+        let fixture = Fixture()
+        defer { fixture.cleanUp() }
+        let file = fixture.directory.appending(path: "preview.txt")
+        try Data("Preview".utf8).write(to: file)
+        fixture.store.addFiles([file.path], sourceBundleID: nil)
+        let item = fixture.store.items[0]
+        fixture.coordinator.toggleQuickLook(item)
+        expect(fixture.window.quickLook?.url?.path == file.path, "Quick Look receives the selected file")
+        fixture.coordinator.delete(item)
+        expect(fixture.window.quickLook?.url == nil, "deleting a clipboard row closes Quick Look")
+        try FileManager.default.removeItem(at: file)
+        fixture.coordinator.toggleQuickLook(item)
+        expect(fixture.window.quickLook?.url == nil && !fixture.core.messages.isEmpty,
+            "a missing file shows a message and leaves Quick Look closed")
     }
 
     static func followsEditedEntry() async {
@@ -186,6 +204,7 @@ struct ClipboardCoordinatorTests {
         let store: ClipboardStore
         let palette = PaletteState()
         let core = AppCore()
+        let window = PaletteWindowController()
         let item: ClipboardItem
         let coordinator: ClipboardCoordinator
 
@@ -202,7 +221,7 @@ struct ClipboardCoordinatorTests {
             palette.prepare(mode: .clipboard)
             coordinator = ClipboardCoordinator(
                 clipboardStore: store, clipboardManager: ClipboardManager(), settings: AppSettings(),
-                appIndex: AppIndex(), palette: palette, windowController: PaletteWindowController(),
+                appIndex: AppIndex(), palette: palette, windowController: window,
                 paletteCoordinator: PaletteCoordinator(), core: core)
         }
 
@@ -251,6 +270,13 @@ final class ClipboardManager {
 
 @MainActor
 final class PaletteWindowController {
+    final class Preview {
+        var url: URL?
+        func toggle(_ url: URL, title: String? = nil) { self.url = url }
+        func close() { url = nil }
+    }
+
+    let quickLook: Preview? = Preview()
     var previousApp: NSRunningApplication? { nil }
     func pasteKeepingWindowOpen(_ item: ClipboardItem, store: ClipboardStore) -> Bool { true }
 }

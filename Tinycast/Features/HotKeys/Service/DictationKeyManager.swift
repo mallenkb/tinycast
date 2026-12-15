@@ -48,7 +48,7 @@ final class DictationKeyManager: HealthCheckable {
 
     private func apply() {
         guard isRunning else { return }
-        let isWanted = hotKeys.recordingAction != nil || hotKeys.bindsDictationKey
+        let isWanted = hotKeys.isRecording || hotKeys.bindsDictationKey
         let wanted = isWanted && isSessionActive ? HIDKeyMapping.dictationKeyToF20 : nil
         guard wanted == nil || instanceLock.acquire() else {
             healthTicker?.subscribe(self)
@@ -65,7 +65,7 @@ final class DictationKeyManager: HealthCheckable {
     /// onChange fires before the write lands.
     private func observeHotKeys() {
         withObservationTracking {
-            _ = hotKeys.recordingAction
+            _ = hotKeys.isRecording
             _ = hotKeys.bindsDictationKey
         } onChange: { [weak self] in
             Task { @MainActor in

@@ -58,6 +58,11 @@
   `ClipboardTextHelper` per item and reaps it, which is the whole reason Vision's and PDFKit's
   allocations do not accumulate in Tinycast. The helper is handed a path and answers with text.
 
+## Quick Look
+
+Press ⌘Y or choose Quick Look from the ⌘K menu for a captured image or supported file.
+Escape, Space or ⌘Y closes the preview. Text entries keep their inline preview.
+
 ## SVG text previews
 
 The footer identifies Clipboard History with its pink feature icon and title. Text entries use

@@ -5,5 +5,6 @@ import Observation
 @Observable
 final class HotKeyManager {
     var recordingAction: Int?
+    var isRecording: Bool { recordingAction != nil }
     var bindsDictationKey = true
 }

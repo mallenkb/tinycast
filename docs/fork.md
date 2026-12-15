@@ -17,7 +17,8 @@ previews and type labels, live launcher file results, system or Inter Variable t
 and caret refinements. It also includes redesigned feature icons, grouped Settings navigation, and
 memory improvements.
 
-The universal DMG and updater ZIP support Apple silicon and Intel on macOS 26 or later. The source
+New builds require Apple silicon and macOS 26 or later. Version 0.1.41 was built for both Intel
+and Apple silicon. The source
 for the packaged build is available at each release tag. Build and signature validation do not establish
 that every feature has passed runtime testing.
 

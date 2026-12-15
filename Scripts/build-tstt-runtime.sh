@@ -15,14 +15,10 @@ if [[ ! -d "$runtime/source" ]]; then
     mv "$staging/source" "$runtime/source"
 fi
 
-slices=()
-for arch in $ARCHS; do
-    build="$runtime/$arch"
-    mkdir -p "$build"
-    ln -sfn "$runtime/source/src" "$build/src"
-    make -C "$build" -f "$runtime/source/Makefile" -j 2 ARCH="$arch" \
-        CC="xcrun clang -arch $arch -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" build/libtstt.a
-    slices+=("$build/build/libtstt.a")
-done
-xcrun lipo -create "${slices[@]}" -output "$DERIVED_FILE_DIR/libtstt.a"
+build="$runtime/arm64"
+mkdir -p "$build"
+ln -sfn "$runtime/source/src" "$build/src"
+make -C "$build" -f "$runtime/source/Makefile" -j 2 ARCH="arm64" \
+    CC="xcrun clang -arch arm64 -mmacosx-version-min=$MACOSX_DEPLOYMENT_TARGET" build/libtstt.a
+cp "$build/build/libtstt.a" "$DERIVED_FILE_DIR/libtstt.a"
 cp "$runtime/source/src/tstt.h" "$DERIVED_FILE_DIR/tstt.h"

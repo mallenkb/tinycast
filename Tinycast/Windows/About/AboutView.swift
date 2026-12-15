@@ -2,7 +2,7 @@ import AppKit
 import SwiftUI
 
 struct AboutView: View {
-    @Environment(AppCore.self) private var core
+    @Environment(MainAppLink.self) private var mainApp
 
     private static var version: String {
         let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "—"
@@ -78,7 +78,8 @@ struct AboutView: View {
     }
 
     private var updates: some View {
-        Section {
+        let updates = mainApp.status.updates
+        return Section {
             HStack(spacing: Theme.Spacing.xl) {
                 Label {
                     Text("Software Update")
@@ -87,13 +88,14 @@ struct AboutView: View {
                 }
                 Spacer(minLength: Theme.Spacing.lg)
                 Button {
-                    core.updateCoordinator.checkForUpdates()
+                    mainApp.send(.checkForUpdates)
                 } label: {
                     SettingsRowTitle(.aboutUpdates, "Check for Updates")
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Theme.Colors.brand)
                 .controlSize(.regular)
+                .settingsEnabled(!updates.isChecking)
             }
         } header: {
             SettingsSectionHeader(.aboutUpdates)
@@ -131,7 +133,7 @@ struct AboutView: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Spacer(minLength: Theme.Spacing.lg)
-                Button("Support…") { core.supportCoordinator.showSupport() }
+                Button("Support…") { mainApp.send(.showSupport) }
                     .buttonStyle(.borderedProminent)
                     .tint(Theme.Colors.brand)
             }

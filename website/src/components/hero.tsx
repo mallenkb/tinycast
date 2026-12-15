@@ -33,7 +33,7 @@ export async function Hero() {
               aria-hidden="true"
               className="size-1.5 rounded-full bg-violet"
             />
-            {version} · {site.platform} · Apple silicon &amp; Intel
+            {version} · {site.platform} · Apple silicon
           </p>
 
           <h1

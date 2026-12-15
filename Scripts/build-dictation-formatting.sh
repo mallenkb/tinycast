@@ -6,7 +6,7 @@ digest=bc80d3044237536218e81268abea7372a7fe547a0390760353c92ee27c156ee3
 root="${SRCROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
 cache="$root/build/dictation-formatting"
 archive="$cache/$version.zip"
-library="$cache/$version-phrases.dylib"
+library="$cache/$version-phrases-arm64.dylib"
 mkdir -p "$cache"
 
 if [[ ! -f "$library" ]]; then
@@ -22,7 +22,7 @@ if [[ ! -f "$library" ]]; then
     printf '%s  %s\n' "$digest" "$archive" | shasum -a 256 -c -
     unzip -p "$archive" \
         NemoTextProcessing.xcframework/macos-arm64_x86_64/libtext_processing_rs.a > "$work/runtime.a"
-    xcrun clang -dynamiclib -arch arm64 -arch x86_64 -mmacosx-version-min=26.0 \
+    xcrun clang -dynamiclib -arch arm64 -mmacosx-version-min=26.0 \
         -install_name @rpath/TinycastTextFormatting.dylib -Wl,-dead_strip \
         -Wl,-u,_nemo_normalize -Wl,-exported_symbol,_nemo_normalize \
         -Wl,-u,_nemo_free_string -Wl,-exported_symbol,_nemo_free_string \

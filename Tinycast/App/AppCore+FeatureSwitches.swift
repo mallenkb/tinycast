@@ -163,6 +163,7 @@ extension AppCore {
         FeatureSwitch(
             { _ = $0.dictationHistoryRetention },
             apply: { $0.dictationHistory.setRetention($0.settings.dictationHistoryRetention) }),
+        FeatureSwitch({ _ = $0.extensionsEnabled }, apply: { $0.extensionCoordinator.applyEnabled() }),
         FeatureSwitch(
             { _ = $0.extensionsShowInLauncher },
             apply: { $0.extensionCoordinator.applyExtensionsLauncherPresence() }),

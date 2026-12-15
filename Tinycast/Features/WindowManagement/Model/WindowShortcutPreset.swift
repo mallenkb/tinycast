@@ -2,7 +2,7 @@ import Carbon.HIToolbox
 import Foundation
 
 /// Another window manager's stock shortcuts. See docs/features/window-management.md.
-enum WindowShortcutPreset: String, CaseIterable, Identifiable, Sendable {
+enum WindowShortcutPreset: String, CaseIterable, Identifiable, Codable, Sendable {
     case rectangle
     case spectacle
 

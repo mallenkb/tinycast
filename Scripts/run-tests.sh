@@ -335,9 +335,15 @@ PALETTE_PANEL="Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Interaction/KeyboardFocus.swift \
                            Tinycast/DesignSystem/Interaction/Motion.swift \
                            Tinycast/DesignSystem/Interaction/AnimatedPanel.swift \
-                           Tinycast/Features/FileSearch/UI/FileSearchQuickLookController.swift \
+                           Tinycast/Palette/PaletteQuickLookController.swift \
                            Tinycast/Palette/PalettePanel.swift \
                            Tinycast/Palette/PaletteCaretView.swift"
+run quick-look-policy-test Tinycast/Platform/QuickLookPolicy.swift
+run pipe-framing-test      Tinycast/Platform/PipeFraming.swift Tinycast/Platform/ProcessLink.swift \
+                           Tinycast/Platform/ProcessExit.swift Tinycast/App/ProcessRole.swift \
+                           Tinycast/App/ProcessLink+Role.swift Tinycast/Platform/LaunchedExecutable.swift
+run shared-state-mirror-test Tinycast/App/SharedStateMirror.swift Tinycast/App/ProcessRole.swift \
+                           Tinycast/Platform/NotificationToken.swift Tinycast/Platform/AppPaths.swift
 run palette-menu-click-test $PALETTE_PANEL
 run palette-hosting-test $PALETTE_PANEL
 run form-input-test        Tinycast/Platform/Appearance.swift \

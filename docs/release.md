@@ -3,7 +3,7 @@
 ## Status of this fork
 
 Version 0.1.0 is the first locally packaged release of `mallenkb/tinycast`. Downloads and the in-app
-update feed use this fork's GitHub releases. The universal DMG and ZIP are self-signed and not
+update feed use this fork's GitHub releases. The Apple silicon DMG and ZIP are self-signed and not
 notarized. Version 0.1.1 additionally scopes cached updates and accepted asset URLs to this fork.
 Version 0.1.2 adds dictionary source selection and idle memory reclamation. Version 0.1.4 integrates
 upstream application fixes, deeplinks, extension authentication and AI protocol updates.
@@ -59,6 +59,8 @@ in File Search, and offers optional Hex cleanup for dictation.
 Version 0.1.41 groups network traffic by app, fetches the public IP in the background, and uses less
 memory in the launcher and network graph. Dictation Settings adds searchable history and a
 side-by-side cleanup preview.
+Version 0.1.42 adds Quick Look to Clipboard History with ⌘Y. Settings runs in a separate
+process that exits when you close the window. This is the first Apple silicon-only release.
 GitHub Actions now provides fork-specific build checks and a manual signed release workflow.
 
 How a build reaches a user. The local development loop is in [development.md](development.md);
@@ -67,13 +69,13 @@ the signing identity itself is in [signing.md](signing.md).
 ## Packaging a DMG locally
 
 ```sh
-./Scripts/build-dmg.sh            # -> build/Tinycast-Universal-<version>.dmg (version from project.yml)
-./Scripts/build-dmg.sh 0.5.7      # -> build/Tinycast-Universal-0.5.7.dmg
+./Scripts/build-dmg.sh            # -> build/Tinycast-<version>.dmg (version from project.yml)
+./Scripts/build-dmg.sh 0.5.7      # -> build/Tinycast-0.5.7.dmg
 ```
 
-It builds a universal Release `Tinycast.app` signed with `Tinycast Self-Signed` and packs it with an
-`/Applications` symlink. It writes `Tinycast-Universal-<version>.dmg` and a matching updater ZIP.
-`TINYCAST_ARCHS` selects architectures and `TINYCAST_SIGNING_IDENTITY` overrides the certificate.
+It builds an arm64 Release `Tinycast.app` signed with `Tinycast Self-Signed` and packs it with an
+`/Applications` symlink. It writes `Tinycast-<version>.dmg` and a matching updater ZIP.
+`TINYCAST_SIGNING_IDENTITY` overrides the certificate.
 Developer ID Application identities use a secure timestamp. Self-signed builds use no timestamp.
 The inherited per-channel CI workflow is documented below for reference.
 
@@ -87,20 +89,14 @@ details in [signing.md](signing.md).
 ## How the in-app updater consumes a release
 
 Every release publishes two assets from one build: `Tinycast-<version>.dmg`, which people download by
-hand and which the cask installs, and `Tinycast-<version>.zip`, which the in-app updater installs. The
+hand, and `Tinycast-<version>.zip`, which the in-app updater installs. The
 zip is produced with `ditto -c -k --keepParent --sequesterRsrc` — the only zip that leaves the code
 signature verifiable, which matters because the updater refuses any bundle whose signature does not
 prove it is ours.
 
-A stable release publishes two more from the `universal` job, `Tinycast-Universal-<version>.dmg` and
-`.zip`, built from the same commit at the same version and bundle id but with both slices. They are
-uploaded *after* the thin pair, which keeps the thin zip first in the asset list so builds predating
-architecture-aware selection keep choosing it.
-
 Three things a release must keep true, or the updater skips it:
 
-- **It carries a `.zip` asset this Mac can run.** A DMG-only release is not installable and is not
-  offered, and an Intel build is offered nothing rather than a thin arm64 zip.
+- **It carries the matching Apple silicon archive** named `Tinycast-<version>.zip`.
 - **The tag parses as `vMAJOR.MINOR.PATCH` or `vMAJOR.MINOR.PATCH-beta.N`,** and agrees with the
   `prerelease` flag. A tag of any other shape is treated as mis-published and skipped.
 - **It is not a draft.**
@@ -116,13 +112,13 @@ Removing that line would reintroduce exactly those three problems. See
 `Build` runs on pushes to main, pull requests and manual dispatch. It uses GitHub's `xcode-27` hosted
 runner, runs lint and every harness except the `exclusive` ones that need desktop focus and the `device`
 ones that need on-device Vision (`TINYCAST_HOSTED_RUNNER=1`), then builds an unsigned Apple silicon Debug build. Signed releases
-retain universal validation. Compiler output streams into the Actions log and is retained as an artifact for seven days.
+verify that each packaged executable contains only arm64. Compiler output streams into the Actions log and is retained as an artifact for seven days.
 
 `Release` is a manual workflow for this fork on main. Update project.yml's version first, push that
 commit without `[skip ci]`, wait for Build to pass, then choose Actions → Release → Run workflow and
 enter the same stable version. The job refuses a commit whose Build check has not passed or whose
 message carries `[skip ci]`, checks that the release does not already exist, runs the same harnesses, validates sources, imports the existing signing identity,
-builds the universal DMG and updater ZIP, verifies all four executable architecture pairs and signatures,
+builds the Apple silicon DMG and updater ZIP, checks architectures and signatures,
 and publishes both archives with SHA256SUMS.txt. Release notes include generated changes and fork
 installation instructions. It does not update upstream taps or send announcements.
 

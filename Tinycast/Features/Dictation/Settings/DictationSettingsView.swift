@@ -4,6 +4,7 @@ import SwiftUI
 
 struct DictationSettingsView: View {
     @Environment(DictationCoordinator.self) private var coordinator
+    @Environment(MainAppLink.self) private var mainApp
     @Environment(DictationWritingCoordinator.self) private var writing
     @Environment(AppSettings.self) private var settings
     @Environment(HotKeyManager.self) private var hotKeys
@@ -83,7 +84,7 @@ struct DictationSettingsView: View {
             }
         }
         .task(id: page) {
-            if page == .models || page == .speech { coordinator.models.refreshInstalledModels() }
+            if page == .models || page == .speech { mainApp.send(.refreshDictationModels) }
         }
     }
 
@@ -99,18 +100,18 @@ struct DictationSettingsView: View {
                     .toggleStyle(.switch)
             }
             .dictationRowInsets()
-            if coordinator.isSettingUpModels {
-                if coordinator.models.downloading != nil {
-                    DownloadProgressView(models: coordinator.models)
-                } else if let model = writing.cleanup.downloading {
+            if mainApp.status.settingUpDictation {
+                if mainApp.status.dictationModels.downloading != nil {
+                    DownloadProgressView(models: mainApp.status.dictationModels)
+                } else if let model = mainApp.status.cleanup.downloading {
                     VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                         LabeledContent {
-                            Button("Cancel") { coordinator.cancelModelSetup() }
+                            Button("Cancel") { mainApp.send(.cancelDictationSetup) }
                         } label: {
                             Text("Downloading model…")
                             Text(verbatim: model.name).font(.caption).foregroundStyle(.secondary)
                         }
-                        ProgressView(value: Double(writing.cleanup.downloadedBytes), total: Double(model.downloadBytes))
+                        ProgressView(value: Double(mainApp.status.cleanup.downloadedBytes), total: Double(model.downloadBytes))
                             .accessibilityLabel("Model download progress")
                     }
                 }
@@ -308,7 +309,7 @@ struct DictationSettingsView: View {
 
     private func speechModelChoice(_ model: DictationModel) -> some View {
         HStack(spacing: Theme.Spacing.lg) {
-            if coordinator.models.isInstalled(model) {
+            if mainApp.status.dictationModels.isInstalled(model) {
                 Button {
                     pendingSpeechModel = nil
                     use(model)
@@ -329,12 +330,14 @@ struct DictationSettingsView: View {
             } else {
                 speechModelLabel(model)
                 Spacer()
-                if coordinator.models.downloading == model {
+                if mainApp.status.dictationModels.downloading == model {
                     downloadControl(model)
                 } else {
                     Text(verbatim: Self.size(of: model)).font(.caption).foregroundStyle(.secondary)
                     Button("Download") { downloadSpeechChoice(model) }
-                        .disabled(coordinator.models.downloading != nil || coordinator.models.removing == model)
+                        .disabled(
+                            mainApp.status.dictationModels.downloading != nil
+                                || mainApp.status.dictationModels.removing == model)
                 }
             }
         }
@@ -345,10 +348,10 @@ struct DictationSettingsView: View {
         pendingSpeechModel = model
         let previous = usesModel
         Task {
-            await coordinator.downloadModel(model)
+            _ = try? await mainApp.dictation(.downloadSpeech(model))
             guard pendingSpeechModel == model else { return }
             pendingSpeechModel = nil
-            if showsSpeechModels, usesModel == previous, coordinator.models.isInstalled(model) { use(model) }
+            if showsSpeechModels, usesModel == previous, mainApp.status.dictationModels.isInstalled(model) { use(model) }
         }
     }
 
@@ -356,13 +359,13 @@ struct DictationSettingsView: View {
 
     @ViewBuilder private var modelSection: some View {
         let models = sortedModels.filter { !englishOnly || $0.isEnglishOnly }
-        let installed = models.filter { coordinator.models.isInstalled($0) }
+        let installed = models.filter { mainApp.status.dictationModels.isInstalled($0) }
         let hidden = models.filter {
-            !coordinator.models.isInstalled($0) && Self.supersededModels.contains($0)
-                && coordinator.models.downloading != $0 && usesModel != $0
+            !mainApp.status.dictationModels.isInstalled($0) && Self.supersededModels.contains($0)
+                && mainApp.status.dictationModels.downloading != $0 && usesModel != $0
         }
         let available = models.filter {
-            !coordinator.models.isInstalled($0) && (showsSupersededModels || !hidden.contains($0))
+            !mainApp.status.dictationModels.isInstalled($0) && (showsSupersededModels || !hidden.contains($0))
         }
         let megabytes = installed.reduce(0) { $0 + $1.approximateInstalledMegabytes }
         Section {
@@ -436,7 +439,7 @@ struct DictationSettingsView: View {
     }
 
     @ViewBuilder private var languagePicker: some View {
-        if let model = usesModel, coordinator.models.isInstalled(model),
+        if let model = usesModel, mainApp.status.dictationModels.isInstalled(model),
            model.isQwen || model.isCohere || (!model.isEnglishOnly && settings.dictationCleanupEngine == "hexV31") {
             Picker(selection: languageBinding) {
                 if model.isCohere {
@@ -487,14 +490,16 @@ struct DictationSettingsView: View {
     }
 
     @ViewBuilder private func downloadControl(_ model: DictationModel) -> some View {
-        if coordinator.models.downloading == model {
+        if mainApp.status.dictationModels.downloading == model {
             VStack(alignment: .trailing, spacing: Theme.Spacing.xxs) {
-                DownloadProgressView(models: coordinator.models, inline: true)
-                Button("Cancel") { coordinator.models.cancelDownload() }.buttonStyle(.link)
+                DownloadProgressView(models: mainApp.status.dictationModels, inline: true)
+                Button("Cancel") { mainApp.send(.cancelDictationDownload) }.buttonStyle(.link)
             }
         } else {
             Button("Download") { downloadModel(model) }
-                .disabled(coordinator.models.downloading != nil || coordinator.models.removing == model)
+                .disabled(
+                    mainApp.status.dictationModels.downloading != nil
+                        || mainApp.status.dictationModels.removing == model)
         }
     }
 
@@ -547,7 +552,7 @@ struct DictationSettingsView: View {
     }
 
     private func modelListRow(_ model: DictationModel) -> some View {
-        let installed = coordinator.models.isInstalled(model)
+        let installed = mainApp.status.dictationModels.isInstalled(model)
         let selected = usesModel == model
         let benchmark = Self.benchmark(for: model)
         return HStack(spacing: Theme.Spacing.lg) {
@@ -606,7 +611,7 @@ struct DictationSettingsView: View {
             }
             Divider()
             Button("Remove…") { confirmingRemoval = model }
-                .disabled(inUse || coordinator.models.transcribing || coordinator.models.removing != nil)
+                .disabled(inUse || mainApp.status.dictationModels.transcribing || mainApp.status.dictationModels.removing != nil)
             if inUse { Text("Switch to another model to remove this one.") }
         } label: {
             Image(systemName: "ellipsis")
@@ -838,7 +843,7 @@ struct DictationSettingsView: View {
             .textFieldStyle(.roundedBorder)
             .autocorrectionDisabled()
             .onSubmit(addDictionaryWord)
-            ForEach(coordinator.corrections.entries) { correction in
+            ForEach(mainApp.status.corrections) { correction in
                 let title =
                     correction.original == correction.spelling
                     ? correction.spelling : "\(correction.original) → \(correction.spelling)"
@@ -847,7 +852,7 @@ struct DictationSettingsView: View {
                     subtitle: correction.isManual ? nil : String(localized: "Learned from your edits")
                 ) {
                     Button(role: .destructive) {
-                        coordinator.removeCorrection(correction)
+                        mainApp.send(.removeCorrection(correction))
                     } label: {
                         Text("Remove")
                     }
@@ -863,17 +868,23 @@ struct DictationSettingsView: View {
     private func addDictionaryWord() {
         guard
             let correction = DictationCorrection.manual(
-                spelling: dictionaryWord, misspelling: dictionaryMisspelling),
-            coordinator.addCorrection(correction)
+                spelling: dictionaryWord, misspelling: dictionaryMisspelling)
         else { return }
-        dictionaryWord = ""
-        dictionaryMisspelling = ""
+        let word = dictionaryWord
+        let misspelling = dictionaryMisspelling
+        Task {
+            guard (try? await mainApp.dictation(.addCorrection(correction))) != nil,
+                dictionaryWord == word, dictionaryMisspelling == misspelling
+            else { return }
+            dictionaryWord = ""
+            dictionaryMisspelling = ""
+        }
     }
 
     private var enabledBinding: Binding<Bool> {
         Binding(
             get: { settings.dictationEnabled },
-            set: { coordinator.setEnabled($0) })
+            set: { mainApp.send(.setDictationEnabled($0)) })
     }
 
     private func settingToggle(
@@ -922,7 +933,8 @@ struct DictationSettingsView: View {
     }
 
     private struct DownloadProgressView: View {
-        let models: DictationModelStore
+        @Environment(MainAppLink.self) private var mainApp
+        let models: MainAppStatus.DictationModels
         var inline = false
 
         var body: some View {
@@ -930,7 +942,7 @@ struct DictationSettingsView: View {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 if !inline {
                     LabeledContent {
-                        Button("Cancel") { models.cancelDownload() }
+                        Button("Cancel") { mainApp.send(.cancelDictationDownload) }
                     } label: {
                         Text(title)
                     }
@@ -969,11 +981,11 @@ struct DictationSettingsView: View {
     }
 
     private func downloadModel(_ model: DictationModel) {
-        Task { await coordinator.downloadModel(model) }
+        mainApp.send(.downloadDictationModel(model))
     }
 
     private func removeModel(_ model: DictationModel) {
-        Task { await coordinator.removeModel(model) }
+        mainApp.send(.removeDictationModel(model))
     }
 
 }

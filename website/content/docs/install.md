@@ -3,7 +3,7 @@ title: Install
 description: Homebrew, release channels, updates, and the extra step a direct download needs.
 ---
 
-Tinycast needs **macOS 26 or later**, on Apple silicon or Intel.
+Tinycast needs **macOS 26 or later** on a Mac with Apple silicon.
 
 ## Homebrew
 
@@ -17,20 +17,6 @@ brew install --cask abue-ammar/tinycast/tinycast
 
 You only run `brew trust` once. Homebrew won't install from a third-party tap until you trust it.
 
-### Intel Macs
-
-macOS 26 Tahoe is the last release that runs on Intel, so the stable build comes in two versions. The
-command above installs a smaller build for Apple silicon only. On an Intel Mac, install the universal
-cask instead:
-
-```bash
-brew install --cask abue-ammar/tinycast/tinycast-universal
-```
-
-If you pick the wrong one, Homebrew stops you: `tinycast` won't install on an Intel Mac. Both casks
-give you the same `Tinycast.app`. The universal build also runs on Apple silicon; it's just a larger
-download.
-
 ### Channels
 
 Each channel is a **separate app** with its own settings, permissions and login item. They can run
@@ -39,7 +25,6 @@ side by side, so you can keep the stable version and try a beta at the same time
 | Channel | Cask                 | App                 |
 | ------- | -------------------- | ------------------- |
 | Stable  | `tinycast`           | `Tinycast.app`      |
-| Stable  | `tinycast-universal` | `Tinycast.app`      |
 | Beta    | `tinycast@beta`      | `Tinycast Beta.app` |
 
 ```bash
@@ -47,8 +32,7 @@ brew install --cask abue-ammar/tinycast/tinycast@beta
 ```
 
 The beta doesn't share settings with the stable version. To move your setup over, use
-[Backup](/docs/reference/backup). The two stable casks install the _same_ app, so only one of them
-can be installed at a time.
+[Backup](/docs/reference/backup).
 
 ## Downloading directly
 

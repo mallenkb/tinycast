@@ -175,12 +175,15 @@ driven imperatively from AppKit. Extension menu extras are dynamic `NSStatusItem
   top edge drifts on the compact↔expanded swap. The panel auto-dismisses on `windowDidResignKey`,
   unless a modal panel holds key.
   See [features/palette.md](features/palette.md).
-- **Settings and Onboarding** — titled `NSWindow`s, one `Windows/AppWindowController.swift` each, owned
-  by `SettingsCoordinator` and `OnboardingCoordinator`. Closing detaches the content controller and
-  toolbar so AppKit retaining a closed window does not retain its SwiftUI tree. SwiftUI `Settings` and `Window` scenes are
-  unreliable for accessory apps, so this is deliberate. Their lifecycles are independent of the
-  palette's in both directions. Onboarding stays accessory rather than registering Dock ownership,
-  so completing it can open the palette without an activation-policy change stealing focus.
+- **Settings** runs the same executable with `--role=settings`. The main app holds the storage
+  lease and owns the clipboard database, global shortcuts, extensions and dictation engines.
+  Its `SettingsProcessController` sends navigation and live status over private pipes.
+  `SettingsApp` creates a window on demand and exits when it closes or the parent disconnects.
+  `MainAppLink` forwards actions to the main app and flushes pending preferences before closing.
+  `SharedStateMirror` watches the shared preferences domain and reloads file-backed stores
+  when their owner reports changes. New preferences need a matching case in `AppSettings.reload()`.
+- **Onboarding** stays in the main process. Its `AppWindowController` keeps the app in accessory
+  mode so it can open the palette without changing the activation policy.
 - **Notes** — a persistent, titled, non-activating `NotesPanel` managed by `NotesWindowController`.
   Its height fits the note up to 860pt and AppKit autosaves the frame; its TextKit 2 editor renders
   Markdown over the literal source, switches among local Markdown files and stays visible on focus
@@ -190,9 +193,8 @@ driven imperatively from AppKit. Extension menu extras are dynamic `NSStatusItem
   `NSSplitViewController` with a collapsible sidebar of saved chats beside the open conversation, as
   Settings is built. The conversation lives on `AppCore.aiChats`, not the window, so closing it cancels
   nothing. Quick AI is the same feature's palette screen. See [features/ai.md](features/ai.md).
-- **The main menu** — shaped by `TinycastApp`'s `.commands`, which rebinds ⌘Q to Close Window: the AI
-  Chat window when it is key, otherwise Settings. It is only ever on screen while a titled window is
-  open, so it is those windows' menu bar. It must stay declarative.
+- **Menus** belong to each process. In the main app ⌘Q closes the active AI Chat window.
+  In Settings it closes the Settings window and ends its process.
 - **Dialogs** — borderless `DialogPanel`s driven by `DialogController`, the app's only presenter for
   confirmations, failure reports and value prompts. Presentation is `async`, so nothing blocks the main
   actor, and the presenter refuses a second dialog while one is up — that, not a flag, is what stops a

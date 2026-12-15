@@ -4,7 +4,7 @@ import QuickLookUI
 import SwiftUI
 
 final class PalettePanel: NSPanel, AnimatedPanel {
-    let quickLook = FileSearchQuickLookController()
+    let quickLook = PaletteQuickLookController()
 
     // AppKit calls these responder methods on the main thread when the preview takes or gives up key.
     nonisolated override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel?) -> Bool {

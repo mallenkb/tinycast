@@ -17,7 +17,9 @@ final class AppCore {
     let roomParking = RoomParkingLedger(
         fileURL: AppPaths.applicationSupport().appendingPathComponent("room-parking.json"))
     let roomSession = RoomSession()
-    let clipboardStore = ClipboardStore(directory: AppPaths.applicationSupport(), describeQuery: { query in
+    let clipboardStore = ClipboardStore(
+        directory: AppPaths.applicationSupport(), opensDatabase: ProcessRole.current == .main
+    ) { query in
         guard let description = SearchDescription(query, now: Date(), calendar: .current),
             description.folder == nil, description.fileExtension == nil
         else { return nil }
@@ -31,7 +33,7 @@ final class AppCore {
         return ClipboardStore.DescriptionQuery(
             text: description.text, kind: kind, dates: description.dates,
             linksOnly: description.kind == .links, website: description.website, videosOnly: description.kind == .video)
-    })
+    }
     @ObservationIgnored private(set) lazy var searchIntentCoordinator = SearchIntentCoordinator(core: self)
     let linkPreviews = LinkPreviewStore()
     @ObservationIgnored private var clipboardTextIndexer: ClipboardTextIndexer?
@@ -43,7 +45,7 @@ final class AppCore {
     let textInjector: TextInjector
     let hotKeys = HotKeyManager(defaults: AppPaths.preferences)
     @ObservationIgnored private(set) lazy var dictationHistory =
-        DictationHistoryStore(retention: settings.dictationHistoryRetention)
+        DictationHistoryStore(retention: settings.dictationHistoryRetention, pruneOnLoad: ProcessRole.current == .main)
     @ObservationIgnored private lazy var dictationCorrections = DictationCorrectionStore()
     @ObservationIgnored private(set) lazy var dictationModels =
         DictationModelStore(idleRelease: settings.dictationIdleRelease)
@@ -149,7 +151,7 @@ final class AppCore {
     let activationPolicy = ActivationPolicy()
     let uninstall = UninstallSession()
     let notesStore: NotesStore
-    let extensions: ExtensionManager
+    @ObservationIgnored private(set) lazy var extensions = ExtensionManager()
     let chatHistory: ChatHistoryStore
     let aiChats: AIChatSurfacesState
     let aiSettings = AISettingsStore(
@@ -365,7 +367,6 @@ final class AppCore {
         appIndex = AppIndex(ranking: launcherRanking, aliases: aliases)
         let clipboardManager = ClipboardManager(store: clipboardStore, settings: settings)
         self.clipboardManager = clipboardManager
-        extensions = ExtensionManager()
         snippetsStore = SnippetsStore(repository: Self.snippetsRepository(for: settings))
         textInjector = TextInjector(
             clipboardManager: clipboardManager,
@@ -377,6 +378,71 @@ final class AppCore {
                 AppPaths.preferences.string(forKey: noteSelectionKey).map(NoteID.init(rawValue:))
             },
             saveSelection: { AppPaths.preferences.set($0?.rawValue, forKey: noteSelectionKey) })
+    }
+
+    @ObservationIgnored private(set) var mainApp: MainAppLink?
+
+    func startSettings() {
+        guard let link = ProcessLink<SettingsWire.ToMainApp, SettingsWire.ToSettings>.standardIO()
+        else { return terminate() }
+        loadSettingsStores()
+        if settings.calendarEnabled { calendarStore.start() }
+        track({ _ = $0.snippetsEnabled }, reproject: { $0.applySnippetsStoreEnabled() })
+        let mainApp = MainAppLink(link: link, mirror: makeSharedStateMirror, core: self)
+        self.mainApp = mainApp
+        hotKeys.onBindingEdit = { [weak mainApp] action, binding in
+            mainApp?.send(.setShortcut(action, binding))
+        }
+        hotKeys.reloadBindings()
+        mainApp.start()
+    }
+
+    /// Stops only what Settings' process started for its panes; the main app's engines are its own.
+    func prepareSettingsForTermination() {
+        snippetsStore.stop()
+        chatGPTSubscription.stop()
+        installedAI.stop()
+    }
+
+    /// Both roles: preferences applied and stores loaded; nothing here registers, taps or polls.
+    private func loadSettingsStores() {
+        // Shorten AppKit's ~2–3s tooltip delay; registration domain, so a user default wins.
+        UserDefaults.standard.register(defaults: ["NSInitialToolTipDelay": 250])
+        applyAppearance()
+        applyMotion()
+        observeEffectiveAppearance()
+        appIndex.start(settings: settings)
+        Task { await appIndex.refresh() }
+        installedAI.launchSettings = { [aiSettings] in aiSettings.launch(for: $0) }
+        chatGPTSubscription.launchSettings = { [aiSettings] in aiSettings.launch(for: .codex) }
+        // Before `hotKeys.load` even when off: the prune reads both. docs/features/quicklinks.md
+        customQuickActions.load()
+        quicklinks.load()
+        hotKeys.displayName = { [weak self] action in self?.hotKeyDisplayName(for: action) }
+        hotKeys.dictationEnabled = settings.dictationEnabled
+        KeyShortcut.displayedHyperChord = { [settings] in
+            guard settings.hyperKey != .none else { return nil }
+            return KeyShortcut.hyperChord(includesShift: settings.hyperKeyIncludesShift)
+        }
+        if settings.snippetsEnabled { Task { await snippetsStore.start() } }
+        track({ _ = $0.appearance }, reproject: { $0.applyAppearance() })
+        track({ _ = $0.animationsEnabled }, reproject: { $0.applyMotion() })
+        track({ _ = $0.snippetsFolder }, reproject: { $0.applySnippetsFolder() })
+        track({ _ = $0.notesFolder }, reproject: { $0.applyNotesFolder() })
+    }
+
+    private func applySnippetsStoreEnabled() {
+        if settings.snippetsEnabled {
+            Task { await snippetsStore.start() }
+        } else {
+            snippetsStore.stop()
+        }
+    }
+
+    func terminate() {
+        RunLoop.main.perform(inModes: [.common]) {
+            MainActor.assumeIsolated { NSApp.terminate(nil) }
+        }
     }
 
     func start(launchedByUser: Bool) {
@@ -990,7 +1056,7 @@ final class AppCore {
             isExpandingSnippet: textInjector.isDelivering,
             isRunningExtension: extensions.running != nil,
             isUninstalling: uninstall.isTrashing,
-            isRecordingHotKey: hotKeys.recordingAction != nil,
+            isRecordingHotKey: hotKeys.isRecording,
             isShowingDialog: isShowingDialog,
             isPaletteVisible: paletteCoordinator.isVisible)
     }

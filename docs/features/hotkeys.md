@@ -54,6 +54,10 @@ return `OSStatus` synchronously, preserving event order and hold-to-talk release
 
 ## Persistence
 
+Settings records shortcuts locally and asks the main app to apply each edit. While the
+recorder is listening, the main app pauses global shortcuts and modifier taps. Closing the
+connection also clears the recording flag. Only the main process registers shortcuts.
+
 Bindings persist as JSON strings under `hotkey.<action>` UserDefaults keys, computed in one place —
 `HotKeyAction.defaultsKey`, which doubles as the `HotKeyCenter` registration id. The set of bound
 bundle IDs lives in `boundAppBundleIDs` and is re-registered on launch. After every `AppIndex` scan,

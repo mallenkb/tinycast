@@ -18,7 +18,7 @@ final class DictationCleanupModel {
         let key: String
     }
 
-    enum Variant: String, CaseIterable, Sendable {
+    enum Variant: String, CaseIterable, Codable, Sendable {
         case s1Mini
         case s1ASRCleanup
         case emberon2

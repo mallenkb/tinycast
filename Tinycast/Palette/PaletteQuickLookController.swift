@@ -3,25 +3,25 @@ import QuickLookUI
 
 /// The system Quick Look window, over a palette that stays up behind it.
 @MainActor
-final class FileSearchQuickLookController: NSObject {
+final class PaletteQuickLookController: NSObject {
     var onKeyLost: (() -> Void)?
-    private var url: URL?
+    private var item: PreviewItem?
     private var keyObserver: NotificationToken?
 
     var isVisible: Bool {
         acceptsControl && QLPreviewPanel.sharedPreviewPanelExists() && QLPreviewPanel.shared()?.isVisible == true
     }
 
-    var acceptsControl: Bool { url != nil }
+    var acceptsControl: Bool { item != nil }
 
-    func toggle(_ url: URL) {
-        guard !isVisible || self.url != url else {
+    func toggle(_ url: URL, title: String? = nil) {
+        guard !isVisible || item?.previewItemURL != url else {
             close()
             return
         }
-        self.url = url
+        item = PreviewItem(url: url, title: title)
         guard let panel = QLPreviewPanel.shared() else {
-            self.url = nil
+            self.item = nil
             return
         }
         panel.updateController()
@@ -33,7 +33,7 @@ final class FileSearchQuickLookController: NSObject {
 
     func close() {
         if isVisible { QLPreviewPanel.shared()?.orderOut(nil) }
-        url = nil
+        item = nil
     }
 
     func beginControl(of panel: QLPreviewPanel) {
@@ -48,7 +48,7 @@ final class FileSearchQuickLookController: NSObject {
         panel.dataSource = nil
         panel.delegate = nil
         keyObserver = nil
-        url = nil
+        item = nil
     }
 
     /// Key moves between the palette and the panel, so only its leaving both is a click away.
@@ -70,15 +70,15 @@ final class FileSearchQuickLookController: NSObject {
     }
 }
 
-extension FileSearchQuickLookController: @MainActor QLPreviewPanelDataSource {
-    func numberOfPreviewItems(in panel: QLPreviewPanel?) -> Int { url == nil ? 0 : 1 }
+extension PaletteQuickLookController: @MainActor QLPreviewPanelDataSource {
+    func numberOfPreviewItems(in panel: QLPreviewPanel?) -> Int { item == nil ? 0 : 1 }
 
     func previewPanel(_ panel: QLPreviewPanel?, previewItemAt index: Int) -> (any QLPreviewItem)? {
-        url as NSURL?
+        item
     }
 }
 
-extension FileSearchQuickLookController: @MainActor QLPreviewPanelDelegate {
+extension PaletteQuickLookController: @MainActor QLPreviewPanelDelegate {
     func previewPanel(_ panel: QLPreviewPanel?, handle event: NSEvent?) -> Bool {
         guard let event, event.type == .keyDown,
             event.modifierFlags.intersection([.command, .option, .control, .shift]) == .command,
@@ -86,5 +86,15 @@ extension FileSearchQuickLookController: @MainActor QLPreviewPanelDelegate {
         else { return false }
         if !event.isARepeat { close() }
         return true
+    }
+}
+
+private final class PreviewItem: NSObject, QLPreviewItem {
+    let previewItemURL: URL?
+    let previewItemTitle: String?
+
+    init(url: URL, title: String?) {
+        previewItemURL = url
+        previewItemTitle = title
     }
 }

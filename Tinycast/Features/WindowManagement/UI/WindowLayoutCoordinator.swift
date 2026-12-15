@@ -109,8 +109,8 @@ final class WindowLayoutCoordinator {
 
     /// Opens the Window Management pane with the editor showing `layout`; nil is a new one.
     func editWindowLayout(_ layout: WindowLayout?) {
-        core.pendingWindowLayoutEdit = WindowLayoutEditRequest(layout: layout)
-        settingsCoordinator.showSettings(tab: .windowManagement)
+        let edit = WindowLayoutEditRequest(layout: layout)
+        settingsCoordinator.showSettings(tab: .windowManagement, handoff: .editWindowLayout(edit))
     }
 
     /// Capture never saves silently: the draft lands in the editor so it can be seen and named.
@@ -124,8 +124,8 @@ final class WindowLayoutCoordinator {
         let draft = WindowLayout(
             name: Self.uniqueCaptureName(among: store.layouts), usesPreferredGap: false,
             entries: entries, frontmostEntryID: frontmostEntryID)
-        core.pendingWindowLayoutEdit = WindowLayoutEditRequest(layout: draft, isCapture: true)
-        settingsCoordinator.showSettings(tab: .windowManagement)
+        let edit = WindowLayoutEditRequest(layout: draft, isCapture: true)
+        settingsCoordinator.showSettings(tab: .windowManagement, handoff: .editWindowLayout(edit))
     }
 
     // MARK: - Reporting

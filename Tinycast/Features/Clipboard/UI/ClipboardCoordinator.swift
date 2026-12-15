@@ -42,7 +42,10 @@ final class ClipboardCoordinator {
         guard settings.clipboardEnabled else {
             core.applyClipboardTextSearch()
             clipboardManager.stop()
-            if palette.mode == .clipboard { palette.prepare(mode: .launcher) }
+            if palette.mode == .clipboard {
+                windowController.quickLook?.close()
+                palette.prepare(mode: .launcher)
+            }
             clipboardStore.close()
             return
         }
@@ -145,6 +148,10 @@ final class ClipboardCoordinator {
 
     /// A write only fails on a vanished file, and a palette that just closes explains nothing.
     private func reportUnavailable(_ item: ClipboardItem) {
+        if item.kind == .image {
+            core.showMessage(String(localized: "That image is no longer available."), tone: .danger)
+            return
+        }
         guard item.kind == .file else { return }
         core.showMessage(String(localized: "That file has moved or been deleted."), tone: .danger)
     }
@@ -166,6 +173,7 @@ final class ClipboardCoordinator {
     /// Reachable with the feature off, so what was kept before can still be erased afterwards.
     func clearHistory() {
         clipboardStore.open()
+        windowController.quickLook?.close()
         clipboardStore.clearAll()
         if !settings.clipboardEnabled { clipboardStore.close() }
     }
@@ -183,6 +191,17 @@ final class ClipboardCoordinator {
     func copyColor(_ color: ColorValue, as format: ColorFormat) {
         paletteCoordinator.hidePalette(restoreFocus: false)
         Paster.copyPlainText(format.string(for: color))
+    }
+
+    func delete(_ item: ClipboardItem) {
+        windowController.quickLook?.close()
+        clipboardStore.remove(item)
+    }
+
+    func toggleQuickLook(_ item: ClipboardItem) {
+        guard let url = clipURL(for: item) else { return }
+        let title = item.kind == .image ? String(localized: "Image") : nil
+        windowController.quickLook?.toggle(url, title: title)
     }
 
     func revealClip(_ item: ClipboardItem) {

@@ -58,6 +58,14 @@ final class DictationTransformStore {
         }
     }
 
+    func reload() {
+        guard let data = try? Data(contentsOf: fileURL),
+            let saved = try? JSONDecoder().decode([DictationTransform].self, from: data),
+            savedTransforms != saved
+        else { return }
+        savedTransforms = saved
+    }
+
     static var promptEngineer: DictationTransform {
         DictationTransform(
             id: UUID(uuidString: "D1C70000-0000-4000-8000-000000000004")!,

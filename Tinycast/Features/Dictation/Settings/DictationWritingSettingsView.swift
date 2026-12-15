@@ -2,6 +2,7 @@ import SwiftUI
 
 struct DictationWritingSettingsView: View {
     let page: DictationSettingsPage
+    @Environment(MainAppLink.self) private var mainApp
     @Environment(DictationWritingCoordinator.self) private var writing
     @Environment(AppSettings.self) private var settings
     @Environment(SettingsNavigationState.self) private var navigation
@@ -27,7 +28,7 @@ struct DictationWritingSettingsView: View {
 
     private var localCleanupModels: [DictationCleanupModel.Variant] {
         let models: [DictationCleanupModel.Variant] = [.emberon2, .hexV31, .s1Mini, .s1ASRCleanup]
-        let installed = models.filter { writing.cleanup.isInstalled($0) }
+        let installed = models.filter { mainApp.status.cleanup.isInstalled($0) }
         return installed + models.filter { !installed.contains($0) }
     }
 
@@ -87,7 +88,7 @@ struct DictationWritingSettingsView: View {
                     }
                     if let model = transformDownload {
                         modelRow(model)
-                    } else if let reason = writing.transformUnavailableReason {
+                    } else if writing.selectedLocalModel == nil, let reason = writing.transformUnavailableReason {
                         Text(reason).foregroundStyle(.secondary)
                     }
                 } header: {
@@ -139,7 +140,7 @@ struct DictationWritingSettingsView: View {
                         if previewing { ProgressView().controlSize(.small) }
                         Spacer()
                         Button("Preview") { preview() }.disabled(
-                            previewing || writing.cleanup.downloading != nil || sample.isEmpty)
+                            previewing || mainApp.status.cleanup.downloading != nil || sample.isEmpty)
                     }
                     if !result.isEmpty { Text(verbatim: result).textSelection(.enabled) }
                     if !error.isEmpty { Text(error).foregroundStyle(.red) }
@@ -224,7 +225,7 @@ struct DictationWritingSettingsView: View {
 
     @ViewBuilder private var modelCard: some View {
         let model = writing.selectedLocalModel
-        let installed = model.map { writing.cleanup.isInstalled($0) } ?? true
+        let installed = model.map { mainApp.status.cleanup.isInstalled($0) } ?? true
         HStack(spacing: Theme.Spacing.lg) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(verbatim: writing.cleanupEngineName)
@@ -243,7 +244,7 @@ struct DictationWritingSettingsView: View {
                 .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: Theme.Spacing.lg)
-            if let active = writing.cleanup.downloading {
+            if let active = mainApp.status.cleanup.downloading {
                 if active != model { Text(verbatim: active.name).font(.caption) }
                 downloadProgress(active)
             } else if let model, !installed {
@@ -260,7 +261,7 @@ struct DictationWritingSettingsView: View {
     }
 
     private func downloadProgress(_ model: DictationCleanupModel.Variant) -> some View {
-        let bytes = Double(writing.cleanup.downloadedBytes)
+        let bytes = Double(mainApp.status.cleanup.downloadedBytes)
         let total = Double(model.downloadBytes)
         return HStack(spacing: Theme.Spacing.sm) {
             ProgressView(value: bytes, total: total)
@@ -269,7 +270,7 @@ struct DictationWritingSettingsView: View {
                 .accessibilityLabel("Model download progress")
             Text(bytes / total, format: .percent.precision(.fractionLength(0)))
                 .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-            Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }.buttonStyle(.link)
+            Button("Cancel") { download?.cancel(); mainApp.send(.cancelHexDownload) }.buttonStyle(.link)
         }
     }
 
@@ -297,7 +298,7 @@ struct DictationWritingSettingsView: View {
 
     private func cleanupModelChoice(_ model: DictationCleanupModel.Variant?) -> some View {
         let selected = writing.selectedLocalModel == model
-        let installed = model.map { writing.cleanup.isInstalled($0) } ?? true
+        let installed = model.map { mainApp.status.cleanup.isInstalled($0) } ?? true
         let name = model?.name ?? String(localized: "Apple Intelligence")
         return HStack(spacing: Theme.Spacing.lg) {
             if installed {
@@ -322,7 +323,7 @@ struct DictationWritingSettingsView: View {
                 if let model {
                     Menu {
                         Button("Remove \(model.name)", role: .destructive) {
-                            do { try writing.cleanup.remove(model) } catch { self.error = error.localizedDescription }
+                            removeCleanup(model)
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle").accessibilityLabel("More options")
@@ -330,21 +331,31 @@ struct DictationWritingSettingsView: View {
                     .menuStyle(.borderlessButton)
                     .menuIndicator(.hidden)
                     .fixedSize()
-                    .settingsEnabled(!writing.cleanup.busy && writing.cleanup.downloading == nil)
+                    .settingsEnabled(!mainApp.status.cleanup.busy && mainApp.status.cleanup.downloading == nil)
                 }
             } else if let model {
                 Text(verbatim: name)
                 Spacer()
                 Text(model.downloadBytes.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
-                if writing.cleanup.downloading == model {
+                if mainApp.status.cleanup.downloading == model {
                     downloadProgress(model)
                 } else {
                     Button("Download") { startDownload(model, selectOnCompletion: true) }
-                        .settingsEnabled(writing.cleanup.downloading == nil)
+                        .settingsEnabled(mainApp.status.cleanup.downloading == nil)
                 }
             }
         }
         .padding(.vertical, Theme.Spacing.xxs)
+    }
+
+    private func removeCleanup(_ model: DictationCleanupModel.Variant) {
+        Task {
+            do {
+                try await mainApp.dictation(.removeCleanup(model))
+            } catch {
+                self.error = error.localizedDescription
+            }
+        }
     }
 
     private func startDownload(_ model: DictationCleanupModel.Variant, selectOnCompletion: Bool = false) {
@@ -353,9 +364,9 @@ struct DictationWritingSettingsView: View {
         let selectionID = modelSelectionID
         download = Task {
             do {
-                try await writing.cleanup.download(model)
+                try await mainApp.dictation(.downloadCleanup(model))
                 if selectOnCompletion, !Task.isCancelled, showsCleanupModels, selectionID == modelSelectionID,
-                    settings.dictationCleanupEngine == previous, writing.cleanup.isInstalled(model)
+                    settings.dictationCleanupEngine == previous, mainApp.status.cleanup.isInstalled(model)
                 {
                     settings.dictationCleanupEngine = model.rawValue
                 }
@@ -432,7 +443,7 @@ struct DictationWritingSettingsView: View {
 
     private var transformDownload: DictationCleanupModel.Variant? {
         guard let engine = writing.selectedLocalModel?.transformEngine else { return nil }
-        return writing.cleanup.isInstalled(engine) && writing.cleanup.downloading != engine ? nil : engine
+        return mainApp.status.cleanup.isInstalled(engine) && mainApp.status.cleanup.downloading != engine ? nil : engine
     }
 
     @ViewBuilder
@@ -447,47 +458,45 @@ struct DictationWritingSettingsView: View {
             title: title,
             subtitle: String(localized: "English only. \(size) download.")
         ) {
-            if writing.cleanup.downloading == model {
-                Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }
-            } else if writing.cleanup.isInstalled(model) {
+            if mainApp.status.cleanup.downloading == model {
+                Button("Cancel") { download?.cancel(); mainApp.send(.cancelHexDownload) }
+            } else if mainApp.status.cleanup.isInstalled(model) {
                 Button(role: .destructive) {
-                    do { try writing.cleanup.remove(model) } catch {
-                        self.error = error.localizedDescription
-                    }
+                    removeCleanup(model)
                 } label: {
                     Text("Remove")
                 }
                 .buttonStyle(.dangerAction)
-                .disabled(writing.cleanup.busy)
+                .disabled(mainApp.status.cleanup.busy)
             } else {
                 Button("Download") {
                     error = ""
                     download = Task {
-                        do { try await writing.cleanup.download(model) } catch {
+                        do { try await mainApp.dictation(.downloadCleanup(model)) } catch {
                             if !Task.isCancelled { self.error = error.localizedDescription }
                         }
                     }
                 }
-                .disabled(writing.cleanup.downloading != nil)
+                .disabled(mainApp.status.cleanup.downloading != nil)
             }
         }
-        if writing.cleanup.downloading == model {
+        if mainApp.status.cleanup.downloading == model {
             VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
                 ProgressView(
-                    value: Double(writing.cleanup.downloadedBytes),
+                    value: Double(mainApp.status.cleanup.downloadedBytes),
                     total: Double(model.downloadBytes)
                 )
                 .progressViewStyle(.linear)
                 .accessibilityLabel("Model download progress")
                 HStack {
-                    if writing.cleanup.downloadedBytes >= model.downloadBytes {
+                    if mainApp.status.cleanup.downloadedBytes >= model.downloadBytes {
                         Text("Finishing download…")
                     } else {
-                        let received = writing.cleanup.downloadedBytes.formatted(.byteCount(style: .file))
+                        let received = mainApp.status.cleanup.downloadedBytes.formatted(.byteCount(style: .file))
                         Text("\(received) of \(size)")
                     }
                     Spacer()
-                    Text(Double(writing.cleanup.downloadedBytes) / Double(model.downloadBytes),
+                    Text(Double(mainApp.status.cleanup.downloadedBytes) / Double(model.downloadBytes),
                          format: .percent.precision(.fractionLength(0)))
                 }
                 .font(.caption)
@@ -531,7 +540,7 @@ struct DictationWritingSettingsView: View {
         operation = Task {
             defer { if operationID == current { previewing = false } }
             do {
-                let output = try await writing.preview(text, transform: transform)
+                let output = try await mainApp.dictation(.transform(text, transform))
                 guard !Task.isCancelled, operationID == current else { return }
                 result = output
             } catch { if !Task.isCancelled { self.error = error.localizedDescription } }

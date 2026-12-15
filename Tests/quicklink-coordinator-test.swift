@@ -297,6 +297,16 @@ struct QuicklinkCoordinatorTests {
     }
 
     static func deleting() async throws {
+        let settings = try Fixture()
+        defer { settings.cleanUp() }
+        let mainApp = MainAppLink()
+        settings.core.mainApp = mainApp
+        settings.core.onConfirm = { true }
+        await settings.coordinator.deleteQuicklink(id: settings.link.id, alwaysConfirm: true)
+        expect(
+            mainApp.deletions == [settings.link.id] && settings.store.quicklink(id: settings.link.id) != nil,
+            "Settings asks the main app to delete a confirmed quicklink")
+
         for confirmsInSettings in [false, true] {
             let fixture = try Fixture()
             defer { fixture.cleanUp() }
@@ -544,7 +554,20 @@ final class DeepLinkCoordinator {
 }
 
 @MainActor
+final class MainAppLink {
+    enum Action { case deleteQuicklink(UUID) }
+    private(set) var deletions: [UUID] = []
+
+    func send(_ action: Action) {
+        switch action {
+        case .deleteQuicklink(let id): deletions.append(id)
+        }
+    }
+}
+
+@MainActor
 final class AppCore {
+    var mainApp: MainAppLink?
     let palette = PaletteState()
     let settings = AppSettings()
     lazy var quicklinkCoordinator: QuicklinkCoordinator = {

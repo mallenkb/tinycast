@@ -17,13 +17,17 @@ final class DictationHistoryStore {
 
     private(set) var entries: [DictationHistoryEntry] = []
 
-    init(retention: ClipboardRetention) {
+    init(retention: ClipboardRetention, pruneOnLoad: Bool = true) {
         self.retention = retention
+        reload()
+        if pruneOnLoad { pruneExpired() }
+    }
+
+    func reload() {
         if let data = try? Data(contentsOf: fileURL),
             let saved = try? JSONDecoder().decode([DictationHistoryEntry].self, from: data)
         {
             entries = saved
-            pruneExpired()
         }
     }
 

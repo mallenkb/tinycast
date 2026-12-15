@@ -70,8 +70,8 @@ jobs:
           printf '%s\n' "$TINYCAST_XCODE_VERSION"
           [[ "$TINYCAST_XCODE_VERSION" =~ ^Xcode\ 27\. ]]
           if ! command -v swiftlint >/dev/null; then brew install swiftlint; fi
-      - name: Prepare universal Hex cleanup build
-        run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
+      - name: Prepare Apple silicon Hex cleanup build
+        run: rustup target add aarch64-apple-darwin
       - name: Validate sources
         run: |
           set -euo pipefail
@@ -94,7 +94,7 @@ jobs:
           security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" >/dev/null
           security list-keychains -d user -s "$KEYCHAIN" "$HOME/Library/Keychains/login.keychain-db"
           rm -f "$RUNNER_TEMP/tinycast-signing.p12"
-      - name: Package signed universal app
+      - name: Package signed Apple silicon app
         run: |
           set -euo pipefail
           export DEVELOPER_DIR
@@ -102,19 +102,19 @@ jobs:
           ./Scripts/build-dmg.sh "$VERSION" > "$RUNNER_TEMP/package.log" 2>&1
           APP="build/DerivedData/Build/Products/Release/Tinycast.app"
           ./Scripts/verify-signature.sh "$APP"
-          for binary in "$APP/Contents/MacOS/Tinycast" \
+          for binary in "$APP/Contents/Frameworks/"*.dylib "$APP/Contents/Helpers/TinycastCleanup" \
+            "$APP/Contents/MacOS/Tinycast" \
             "$APP/Contents/Helpers/ClipboardTextHelper" \
             "$APP/Contents/Helpers/FileIndexHelper" \
             "$APP/Contents/Helpers/SpotlightContentHelper" \
             "$APP/Contents/Helpers/SearchIntentHelper" \
             "$APP/Contents/Helpers/Tinycast Dictation.app/Contents/MacOS/Tinycast Dictation"; do
-            RELEASE_ARCHS=" $(lipo -archs "$binary") "
-            [[ "$RELEASE_ARCHS" == *" arm64 "* && "$RELEASE_ARCHS" == *" x86_64 "* ]]
+            [[ "$(lipo -archs "$binary")" == arm64 ]]
           done
-          hdiutil verify "build/Tinycast-Universal-$VERSION.dmg"
-          unzip -tq "build/Tinycast-Universal-$VERSION.zip"
+          hdiutil verify "build/Tinycast-$VERSION.dmg"
+          unzip -tq "build/Tinycast-$VERSION.zip"
           cd build
-          shasum -a 256 "Tinycast-Universal-$VERSION.dmg" "Tinycast-Universal-$VERSION.zip" > SHA256SUMS.txt
+          shasum -a 256 "Tinycast-$VERSION.dmg" "Tinycast-$VERSION.zip" > SHA256SUMS.txt
       - name: Publish fork release
         run: |
           set -euo pipefail
@@ -126,7 +126,7 @@ jobs:
           <!-- tinycast:install -->
           ## Install
 
-          Download the universal DMG and drag Tinycast to Applications. The ZIP supports the in-app updater. Checksums are included in SHA256SUMS.txt.
+          Download the Apple silicon DMG and drag Tinycast to Applications. The ZIP supports the in-app updater. Checksums are included in SHA256SUMS.txt.
 
           This fork uses a self-signed certificate and is not notarized. If macOS blocks opening the installed app, run:
 
@@ -138,8 +138,8 @@ jobs:
           Based on Tinycast by Abue Ammar. Original author credit, AGPL-3.0-or-later licensing, and third-party notices are preserved.
           NOTES
           gh release create "v$VERSION" \
-            "build/Tinycast-Universal-$VERSION.dmg" \
-            "build/Tinycast-Universal-$VERSION.zip" build/SHA256SUMS.txt \
+            "build/Tinycast-$VERSION.dmg" \
+            "build/Tinycast-$VERSION.zip" build/SHA256SUMS.txt \
             --target "$GITHUB_SHA" --title "Tinycast v$VERSION" --notes-file "$RUNNER_TEMP/notes.md" --draft
           gh release edit "v$VERSION" --draft=false --latest
       - name: Upload packaging log

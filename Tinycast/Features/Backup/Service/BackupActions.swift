@@ -52,13 +52,8 @@ enum BackupActions {
 
     /// Composes off-main, then seals — a clipboard history runs to gigabytes.
     static func exportBackup(
-        core: AppCore, categories: Set<BackupCategory>
-    ) async throws
-        -> BackupComposer.Result
-    {
-        guard let destination = chooseSaveLocation(named: "Tinycast", type: .tinycastBackup) else {
-            throw CancellationError()
-        }
+        core: AppCore, categories: Set<BackupCategory>, to destination: URL
+    ) async throws -> BackupComposer.Result {
         let plan = BackupComposer.plan(categories, from: core)
         return try await Task.detached(priority: .userInitiated) {
             let staging = try BackupStaging()
@@ -69,13 +64,21 @@ enum BackupActions {
         }.value
     }
 
-    /// Opens the archive and reads its manifest, leaving staging for the caller to apply and discard.
-    static func openBackup(at file: URL) async throws -> (BackupStaging, BackupManifest) {
+    static func openBackup(at file: URL, id: UUID = UUID()) async throws -> (BackupStaging, BackupPreview) {
         try await Task.detached(priority: .userInitiated) {
             let staging = try BackupStaging()
             do {
                 try BackupArchive.open(file: file, into: staging.root)
-                return (staging, try staging.bundle.readManifest())
+                let bundle = staging.bundle
+                let manifest = try bundle.readManifest()
+                let configuration: SettingsBackup? =
+                    manifest.categories.contains(.configuration)
+                    ? (try? Data(contentsOf: bundle.settingsURL)).flatMap { try? SettingsBackup(json: $0) }
+                    : nil
+                let preview = BackupPreview(
+                    id: id, manifest: manifest, customCommands: configuration?.customCommands?.count ?? 0,
+                    globalShortcuts: configuration?.hotkeys?.customCommands?.count ?? 0)
+                return (staging, preview)
             } catch {
                 staging.discard()
                 throw error
@@ -91,19 +94,14 @@ enum BackupActions {
         if categories.contains(.configuration) {
             settings = try? SettingsBackup(json: Data(contentsOf: bundle.settingsURL, options: .mappedIfSafe))
         }
-        if let backup = settings {
-            let commands = backup.customCommands?.count ?? 0
-            let shortcuts = backup.hotkeys?.customCommands?.count ?? 0
-            guard await confirmExecutableImport(core: core, commands: commands, shortcuts: shortcuts)
-            else { return nil }
-        }
         return await BackupApplier.apply(categories, from: bundle, settings: settings, to: core)
     }
 
     /// The launcher has no picker, so its commands take everything; the pane is where you choose.
     static func runExportCommand(core: AppCore) async {
+        guard let destination = chooseSaveLocation(named: "Tinycast", type: .tinycastBackup) else { return }
         do {
-            let result = try await exportBackup(core: core, categories: BackupCategory.all)
+            let result = try await exportBackup(core: core, categories: BackupCategory.all, to: destination)
             await present(
                 core: core, title: String(localized: "Backup Exported"), message: exportText(result),
                 symbol: exportSymbol, tone: .success)
@@ -118,11 +116,13 @@ enum BackupActions {
     static func runImportCommand(core: AppCore) async {
         guard let file = chooseBackupFile() else { return }
         do {
-            let (staging, manifest) = try await openBackup(at: file)
+            let (staging, preview) = try await openBackup(at: file)
             defer { staging.discard() }
             guard
-                let summary = await applyBackup(manifest.categories, from: staging, to: core)
+                await confirmExecutableImport(
+                    core: core, commands: preview.customCommands, shortcuts: preview.globalShortcuts)
             else { return }
+            guard let summary = await applyBackup(preview.manifest.categories, from: staging, to: core) else { return }
             await present(
                 core: core,
                 title: summary.problems.isEmpty
@@ -320,11 +320,11 @@ enum BackupActions {
         (AppPaths.settingsFile().path as NSString).abbreviatingWithTildeInPath
     }
 
-    /// Turning the mirror on over a file that already exists asks which side wins.
-    static func setSettingsFileEnabled(_ enabled: Bool, core: AppCore) async {
-        guard enabled else { return core.stopSettingsFile() }
+    /// Turning the mirror on over a file that already exists asks which side wins; nil is Cancel.
+    static func settingsFileChange(enabling enabled: Bool, core: AppCore) async -> SettingsFileChange? {
+        guard enabled else { return .stop }
         guard FileManager.default.fileExists(atPath: AppPaths.settingsFile().path) else {
-            return core.startSettingsFile(importing: false)
+            return .start(importing: false)
         }
         let choice = await core.choose(
             title: String(localized: "Import the existing settings file?"),
@@ -341,9 +341,9 @@ enum BackupActions {
             ],
             defaultIndex: 0)
         switch choice {
-        case 0: core.startSettingsFile(importing: true)
-        case 1: core.startSettingsFile(importing: false)
-        default: break
+        case 0: return .start(importing: true)
+        case 1: return .start(importing: false)
+        default: return nil
         }
     }
 
@@ -351,7 +351,7 @@ enum BackupActions {
         AppLauncher.showInFinder(AppPaths.settingsFile())
     }
 
-    private static func confirmExecutableImport(
+    static func confirmExecutableImport(
         core: AppCore, commands: Int, shortcuts: Int
     ) async
         -> Bool

@@ -5,7 +5,7 @@ enum DictationParagraphs: String, CaseIterable, Sendable {
 }
 
 /// The kind of app dictation lands in, which picks the format the text arrives in.
-enum DictationAppKind: String, CaseIterable, Sendable {
+enum DictationAppKind: String, CaseIterable, Codable, Sendable {
     case personal, work, email, prompt, code, document
 
     init(bundleIdentifier: String?) {
@@ -109,7 +109,7 @@ enum DictationAppKind: String, CaseIterable, Sendable {
 }
 
 /// How much shape the text gets in one kind of app.
-enum DictationFormat: String, CaseIterable, Sendable {
+enum DictationFormat: String, CaseIterable, Codable, Sendable {
     /// Paragraphs and lists.
     case full
     /// One block, with list items on their own lines.

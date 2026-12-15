@@ -91,11 +91,15 @@ final class ClipboardStore {
     let dbURL: URL
 
     /// `directory` defaults to the per-channel store; the harness passes a throwaway one.
-    init(directory: URL? = nil, describeQuery: @escaping (String) -> DescriptionQuery? = { _ in nil }) {
+    init(
+        directory: URL? = nil, opensDatabase: Bool = true,
+        describeQuery: @escaping (String) -> DescriptionQuery? = { _ in nil }
+    ) {
         self.describeQuery = describeQuery
         database = ClipboardDatabase(directory: directory ?? Self.defaultDirectory)
         imagesDir = database.imagesDir
         dbURL = database.url
+        if opensDatabase { database.open() }
     }
 
     /// Idempotent, so the coordinator can re-open the file when the feature is switched back on.

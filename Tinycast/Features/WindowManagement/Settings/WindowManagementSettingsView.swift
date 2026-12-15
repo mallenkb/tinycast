@@ -3,6 +3,7 @@ import SwiftUI
 struct WindowManagementSettingsView: View {
     @Environment(AppSettings.self) private var settings
     @Environment(AppCore.self) private var core
+    @Environment(MainAppLink.self) private var mainApp
     @State private var editor: WindowLayoutEditRequest?
     @State private var pendingDeletion: WindowLayout?
     @State private var customSizeEdit: CustomWindowSizeEditRequest?
@@ -53,7 +54,7 @@ struct WindowManagementSettingsView: View {
                 title: Text("Delete \u{201C}\(layout.name)\u{201D}?"),
                 message: Text("Its global shortcut and launcher references go with it."),
                 primaryButton: .destructive(Text("Delete")) {
-                    core.windowLayoutCoordinator.deleteWindowLayout(id: layout.id)
+                    mainApp.send(.deleteWindowLayout(layout.id))
                 },
                 secondaryButton: .cancel())
         }
@@ -109,7 +110,7 @@ struct WindowManagementSettingsView: View {
                     .fixedSize()
                     Button("Apply") {
                         guard let chosenPreset else { return }
-                        Task { await core.windowShortcutPresetCoordinator.apply(chosenPreset) }
+                        mainApp.send(.applyWindowPreset(chosenPreset))
                     }
                     // Live bindings decide, so one edit to an applied preset re-enables it.
                     .disabled(

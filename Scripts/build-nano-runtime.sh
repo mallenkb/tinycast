@@ -31,24 +31,17 @@ if grep -q 'options.fastMathEnabled = NO;' "$metal"; then
     sed -i '' 's/options.fastMathEnabled = NO;/options.mathMode = MTLMathModeSafe;/' "$metal"
 fi
 
-slices=()
-for arch in $ARCHS; do
-    build="$runtime/$arch"
-    options=(-DGGML_NATIVE=OFF)
-    if [[ "$arch" == arm64 ]]; then
-        options+=(-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16)
-    fi
-    cmake -S "$source" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
-        -DCMAKE_OSX_ARCHITECTURES="$arch" -DCMAKE_OSX_DEPLOYMENT_TARGET=26.0 \
-        -DCRISPASR_BUILD_TESTS=OFF -DCRISPASR_BUILD_EXAMPLES=OFF -DCRISPASR_BUILD_SERVER=OFF \
-        -DCRISPASR_NO_C2PA_NATIVE=ON -DCRISPASR_ALL_WARNINGS=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
-        -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON "${options[@]}"
-    cmake --build "$build" --target cohere_v2 -j 4
-    xcrun libtool -static -no_warning_for_no_symbols -o "$build/libNano.a" \
-        "$build"/src/lib{cohere_v2,crispasr-core,ctc-align}.a \
-        "$build"/ggml/src/libggml*.a "$build"/ggml/src/ggml-*/libggml-*.a
-    slices+=("$build/libNano.a")
-done
-
-lipo -create "${slices[@]}" -output "$DERIVED_FILE_DIR/libNano.a"
+build="$runtime/arm64"
+options=(-DGGML_NATIVE=OFF)
+options+=(-DGGML_CPU_ARM_ARCH=armv8.2-a+dotprod+fp16)
+cmake -S "$source" -B "$build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+    -DCMAKE_OSX_ARCHITECTURES="arm64" -DCMAKE_OSX_DEPLOYMENT_TARGET=26.0 \
+    -DCRISPASR_BUILD_TESTS=OFF -DCRISPASR_BUILD_EXAMPLES=OFF -DCRISPASR_BUILD_SERVER=OFF \
+    -DCRISPASR_NO_C2PA_NATIVE=ON -DCRISPASR_ALL_WARNINGS=OFF -DGGML_OPENMP=OFF -DGGML_CCACHE=OFF \
+    -DGGML_METAL=ON -DGGML_METAL_EMBED_LIBRARY=ON "${options[@]}"
+cmake --build "$build" --target cohere_v2 -j 4
+xcrun libtool -static -no_warning_for_no_symbols -o "$build/libNano.a" \
+    "$build"/src/lib{cohere_v2,crispasr-core,ctc-align}.a \
+    "$build"/ggml/src/libggml*.a "$build"/ggml/src/ggml-*/libggml-*.a
+cp "$build/libNano.a" "$DERIVED_FILE_DIR/libNano.a"
 sed '/^#pragma once$/d' "$source/src/cohere_v2.h" > "$DERIVED_FILE_DIR/cohere_v2.h"

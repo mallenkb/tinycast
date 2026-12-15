@@ -63,8 +63,8 @@ operation.
 
 ## Download and install
 
-Download the universal DMG from [Releases](https://github.com/mallenkb/tinycast/releases/latest).
-It supports Apple silicon and Intel Macs running macOS 26 or later. Open the DMG and drag Tinycast
+Download the DMG from [Releases](https://github.com/mallenkb/tinycast/releases/latest).
+New builds require a Mac with Apple silicon running macOS 26 or later. Open the DMG and drag Tinycast
 to Applications.
 
 This release is self-signed and is not notarized by Apple. After installing this download, remove
@@ -103,7 +103,7 @@ It requires Full Disk Access and searches the folders configured in Settings. AI
 The original project’s Homebrew casks and downloads install the upstream app. Use this repository
 or its GitHub releases for this fork.
 
-Requirements: macOS 26 or later, Xcode 27 as specified in the development guide, and the local
+Requirements: Apple silicon, macOS 26 or later, Xcode 27 as specified in the development guide, and the local
 signing identity described in [signing.md](docs/signing.md).
 
 ```sh

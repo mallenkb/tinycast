@@ -1,6 +1,6 @@
 import Foundation
 
-struct DictationCorrection: Codable, Identifiable, Sendable {
+struct DictationCorrection: Codable, Equatable, Identifiable, Sendable {
     private static let punctuation = ".,!?…;:()[]{}\"“”«»"
     private static let maximumTextLength = 8_192
     private static let maximumAnchorLength = 40

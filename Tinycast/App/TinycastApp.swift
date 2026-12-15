@@ -4,6 +4,12 @@ import OSLog
 @main
 enum TinycastLaunch {
     @MainActor static func main() {
+        LaunchedExecutable.pin()
+        if ProcessRole.current == .settings {
+            AppSettings.pinLanguage()
+            SettingsApp.main()
+            return
+        }
         guard let storageLease = acquireStorageLease() else { return }
         defer { close(storageLease) }
         AppSettings.pinLanguage()
@@ -126,12 +132,8 @@ struct TinycastApp: App {
                 .keyboardShortcut(",")
         }
         CommandGroup(replacing: .appTermination) {
-            Button("Close Window") {
-                // The chat window closes itself when it is in front; otherwise ⌘Q is Settings'.
-                guard !AppCore.shared.aiChatCoordinator.closeWindowIfKey() else { return }
-                AppCore.shared.settingsCoordinator.closeSettings()
-            }
-            .keyboardShortcut("q")
+            Button("Close Window") { _ = AppCore.shared.aiChatCoordinator.closeWindowIfKey() }
+                .keyboardShortcut("q")
         }
     }
 }

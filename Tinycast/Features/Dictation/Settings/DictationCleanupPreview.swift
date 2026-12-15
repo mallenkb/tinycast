@@ -109,6 +109,7 @@ struct DictationCleanupLevelPicker: View {
 struct DictationCleanupStage: View {
     @Binding var app: DictationPreviewApp
     @Environment(AppSettings.self) private var settings
+    @Environment(MainAppLink.self) private var mainApp
     @Environment(DictationWritingCoordinator.self) private var writing
     @State private var example = Example.meeting
     @State private var custom = ""
@@ -184,7 +185,7 @@ struct DictationCleanupStage: View {
             style: smart && writing.selectedLocalModel == .hexV31 ? settings.dictationHexStyle : nil,
             kind: app.kind, format: format,
             paragraphs: settings.dictationParagraphs,
-            ready: !smart || writing.selectedLocalModel.map { writing.cleanup.isInstalled($0) } ?? true)
+            ready: !smart || writing.selectedLocalModel.map { mainApp.status.cleanup.isInstalled($0) } ?? true)
         let result = preview?.input == input ? preview?.result : nil
         let output = try? result?.get()
         let hasInput = !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
@@ -310,8 +311,7 @@ struct DictationCleanupStage: View {
         do {
             if input.engine != nil { try await Task.sleep(for: .milliseconds(350)) }
             try Task.checkCancellation()
-            let output = try await writing.preview(
-                input.transcript, transform: nil, kind: input.kind, format: input.format)
+            let output = try await mainApp.dictation(.preview(input.transcript, input.kind, input.format))
             try Task.checkCancellation()
             preview = (input, .success(output))
         } catch {
