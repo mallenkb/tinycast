@@ -2,6 +2,25 @@ import SwiftUI
 
 /// Central design tokens; every dark colour is the literal the forced-dark build shipped.
 enum Theme {
+    enum NetworkMonitor {
+        static let width: CGFloat = 358
+        static let inset: CGFloat = 18
+        static let tabInset: CGFloat = 16
+        static let corner: CGFloat = 18
+        static let surface = Colors.adaptive(
+            dark: NSColor(srgbRed: 36 / 255, green: 36 / 255, blue: 39 / 255, alpha: 1),
+            light: NSColor(srgbRed: 252 / 255, green: 252 / 255, blue: 253 / 255, alpha: 1))
+        static let control = Colors.adaptive(
+            dark: NSColor(srgbRed: 53 / 255, green: 53 / 255, blue: 57 / 255, alpha: 1),
+            light: NSColor(srgbRed: 238 / 255, green: 238 / 255, blue: 241 / 255, alpha: 1))
+        static let secondary = Colors.ramp(dark: 0.69, light: 0.62)
+        static let rule = Colors.ramp(dark: 0.125, light: 0.10)
+        static let download = Colors.adaptive(
+            dark: NSColor(srgbRed: 102 / 255, green: 177 / 255, blue: 1, alpha: 1), light: .systemBlue)
+        static let upload = Colors.adaptive(
+            dark: NSColor(srgbRed: 1, green: 121 / 255, blue: 125 / 255, alpha: 1), light: .systemRed)
+    }
+
     enum Weather {
         static let inset: CGFloat = 20
         static let cornerRadius: CGFloat = 16

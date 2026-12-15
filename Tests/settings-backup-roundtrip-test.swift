@@ -69,6 +69,7 @@ final class AppSettings {
     var rootSearchSensitivity = SearchSensitivity.allCases[0]
     var searchScopes = SearchScopes.defaults
     var showInMenuBar = false
+    var networkMonitorEnabled = false
     var snippetsShowInLauncher = false
     var supportRemindersEnabled = false
     var typography = AppTypography.allCases[0]
@@ -220,6 +221,7 @@ private func perturb(_ s: AppSettings) {
     s.rootSearchSensitivity = other(s.rootSearchSensitivity)
     s.searchScopes = Array(SearchScopes.defaults.prefix(1))
     s.showInMenuBar.toggle()
+    s.networkMonitorEnabled.toggle()
     s.snippetsShowInLauncher.toggle()
     s.supportRemindersEnabled.toggle()
     s.typography = other(s.typography)

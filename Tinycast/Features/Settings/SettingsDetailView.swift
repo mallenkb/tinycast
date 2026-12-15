@@ -27,6 +27,7 @@ struct SettingsDetailView: View {
             case .emoji: EmojiSettingsView()
             case .calendar: CalendarSettingsView()
             case .weather: WeatherSettingsView()
+            case .networkMonitor: NetworkMonitorSettingsView()
             case .extensions: ExtensionsSettingsView()
             case .permissions: PermissionsSettingsView()
             case .backup: BackupSettingsView()

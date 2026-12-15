@@ -16,6 +16,7 @@ enum AppSettingsKey: String, CaseIterable {
     case emojiGridColumns = "emojiGridColumns"
     case launchAtLogin = "launchAtLogin"
     case showInMenuBar = "showInMenuBar"
+    case networkMonitorEnabled = "networkMonitorEnabled"
     case automaticallyCheckForUpdates = "automaticallyCheckForUpdates"
     case popToRootTimeout = "popToRootTimeout"
     case escapeKeyBehavior = "escapeKeyBehavior"

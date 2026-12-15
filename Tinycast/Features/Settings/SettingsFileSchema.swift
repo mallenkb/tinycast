@@ -33,6 +33,7 @@ enum SettingsFileSchema {
                 for: key, action: .togglePalette, name: String(localized: "App Launcher"))
         case .launchAtLogin: return bind(settings, \.launchAtLogin)
         case .showInMenuBar: return bind(settings, \.showInMenuBar)
+        case .networkMonitorEnabled: return bind(settings, \.networkMonitorEnabled)
         case .automaticallyCheckForUpdates: return bind(settings, \.automaticallyCheckForUpdates)
         case .popToRootTimeout: return bind(settings, \.popToRootTimeout)
         case .escapeKeyBehavior: return bind(settings, \.escapeKeyBehavior)

@@ -2,7 +2,7 @@ enum SettingsTab: CaseIterable, Identifiable {
     case general, applications, systemSettings, systemActions, commands, quicklinks, appleShortcuts,
         fallbacks, clipboard, snippets, fileSearch, windowManagement, navigation, notes, calendar, emoji,
         dictation, ai, quickActions, extensions, permissions, backup, about
-    case weather
+    case weather, networkMonitor
     /// The case, never an index: a selectable `List` flattens section and row IDs together.
     var id: Self { self }
 
@@ -30,6 +30,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .notes: "notes"
         case .calendar: "calendar"
         case .weather: "weather"
+        case .networkMonitor: "network-monitor"
         case .emoji: "emoji"
         case .dictation: "dictation"
         case .ai: "ai"
@@ -59,6 +60,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .notes: "FeatureNotes"
         case .calendar: "FeatureCalendar"
         case .weather: "FeatureWeather"
+        case .networkMonitor: "FeatureNetworkMonitor"
         case .emoji: "FeatureEmojiSymbols"
         case .dictation: "FeatureDictation"
         case .ai: "FeatureAI"
@@ -92,6 +94,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .emoji: return String(localized: "Emoji & Symbols")
         case .calendar: return String(localized: "Calendar")
         case .weather: return String(localized: "Weather")
+        case .networkMonitor: return String(localized: "Network Monitor")
         case .extensions: return String(localized: "Extensions")
         case .permissions: return String(localized: "Permissions")
         case .backup: return String(localized: "Backup")
@@ -121,6 +124,7 @@ enum SettingsTab: CaseIterable, Identifiable {
         case .emoji: return "face.smiling"
         case .calendar: return "calendar"
         case .weather: return "cloud.sun"
+        case .networkMonitor: return "network"
         case .extensions: return "puzzlepiece.extension"
         case .permissions: return "lock.shield"
         case .backup: return "arrow.up.arrow.down.circle"
@@ -149,7 +153,7 @@ enum SettingsSection: CaseIterable, Identifiable {
         case .appSettings: [.general, .permissions, .backup, .about]
         case .searchLaunch: [.applications, .fileSearch, .quicklinks, .fallbacks]
         case .everydayTools:
-            [.clipboard, .snippets, .notes, .calendar, .weather, .emoji, .dictation]
+            [.clipboard, .snippets, .notes, .calendar, .weather, .networkMonitor, .emoji, .dictation]
         case .automationAI: [.commands, .appleShortcuts, .quickActions, .ai, .extensions]
         case .macControls: [.windowManagement, .navigation, .systemSettings, .systemActions]
         }
