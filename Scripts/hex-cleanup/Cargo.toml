@@ -20,3 +20,7 @@ tracing = "0.1"
 
 [profile.release]
 panic = "abort"
+
+# Keep the Mach-O string pool aligned when macOS loads procedural macros.
+[profile.release.build-override]
+strip = "none"
