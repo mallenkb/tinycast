@@ -113,6 +113,7 @@ extension SettingsAnchor {
     static let calendarMenuBar = Self(tab: .calendar, title: "Menu Bar")
     static let calendarCalendars = Self(tab: .calendar, title: "Calendars")
 
+    static let networkMonitor = Self(tab: .networkMonitor, title: "Network Monitor")
     static let weatherWeather = Self(tab: .weather, title: "Weather")
 
     static let extensionsExtensions = Self(tab: .extensions, title: "Extensions")

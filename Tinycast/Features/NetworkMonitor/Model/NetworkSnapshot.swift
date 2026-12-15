@@ -6,6 +6,8 @@ struct NetworkSnapshot: Sendable {
     let name: String?
     let address: String?
     let displayName: String?
+    let isWireless: Bool
+    let wirelessName: String?
 
     func change(since previous: Self) -> NetworkTraffic {
         interfaces.reduce(NetworkTraffic()) { sum, pair in

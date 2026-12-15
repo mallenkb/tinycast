@@ -1,6 +1,6 @@
 # Network monitor
 
-Turn on **Settings → General → Network monitor** to show download and upload speeds in the
+Turn on **Settings → Network Monitor → Show in menu bar** to show download and upload speeds in the
 menu bar. Click the speeds for **Activity** and **Usage**. The monitor starts off.
 
 ## Invariants
@@ -21,8 +21,8 @@ menu bar. Click the speeds for **Activity** and **Usage**. The monitor starts of
   A forced quit may lose the latest interval. Only time with the monitor running is covered.
   The last seven days include today. Both custom dates are inclusive.
 - While the panel is open, macOS `nettop` reports per-process transfers. Activity combines
-  processes with the same name and ranks them by combined traffic. The first sample establishes
-  a baseline. Socket statistics can differ from hardware counters, particularly with a VPN.
+  processes with the same name and ranks them by combined traffic. New processes start with
+  a fresh baseline. Compute changes for each process ID before combining them by name. Socket statistics can differ from hardware counters, particularly with a VPN.
   Latency and jitter estimate TCP round-trip time and its variation across existing connections.
   No active probes run. Missing samples appear as a dash.
 - Keep an idle input pipe open for the lifetime of `nettop`. Inheriting a closed input can make
@@ -30,5 +30,5 @@ menu bar. Click the speeds for **Activity** and **Usage**. The monitor starts of
   into the next read. Waiting for a full buffer delays app updates on quiet connections.
 - The monitor stores no per-process history, hostnames or IP addresses. Only **Look up** sends
   a request to ipinfo.io for the public IP and country. Closing the panel or changing the local
-  address clears that result. The header uses the system interface name without requesting
-  location access for the Wi-Fi network name.
+  address clears that result. The header shows the Wi-Fi name when macOS makes it available.
+  Otherwise it uses the interface name without prompting for location access.

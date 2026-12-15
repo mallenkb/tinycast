@@ -1,7 +1,7 @@
 import Foundation
 
 struct NetworkProcessSample {
-    private var apps: [String: NetworkTraffic] = [:]
+    private var counters: [String: NetworkTraffic] = [:]
     private var latency = Mean()
     private var jitter = Mean()
 
@@ -18,11 +18,11 @@ struct NetworkProcessSample {
     }
 
     mutating func append(_ bytes: Slice<UnsafeBufferPointer<UInt8>>) {
-        if bytes.suffix(7).elementsEqual(",0,0,,,".utf8) { return }
         var fields = bytes
         if fields.last == UInt8(ascii: ",") { fields = fields.dropLast() }
         guard let variation = Self.popField(&fields), let time = Self.popField(&fields) else { return }
-        if !time.isEmpty && (fields.starts(with: "tcp4 ".utf8) || fields.starts(with: "tcp6 ".utf8)) {
+        if fields.starts(with: "udp4 ".utf8) || fields.starts(with: "udp6 ".utf8) { return }
+        if fields.starts(with: "tcp4 ".utf8) || fields.starts(with: "tcp6 ".utf8) {
             if let value = Self.milliseconds(time), value > 0 {
                 latency.add(value)
                 if let value = Self.milliseconds(variation) { jitter.add(value) }
@@ -34,10 +34,9 @@ struct NetworkProcessSample {
             let dot = name.lastIndex(of: "."), Int32(name[name.index(after: dot)...]) != nil,
             let received = String(validating: incoming, as: UTF8.self).flatMap(Int64.init),
             let sent = String(validating: outgoing, as: UTF8.self).flatMap(Int64.init),
-            received > 0 || sent > 0
+            received >= 0 && sent >= 0
         else { return }
-        let key = String(name[..<dot])
-        apps[key] = (apps[key] ?? NetworkTraffic()) + NetworkTraffic(received: received, sent: sent)
+        counters[name] = NetworkTraffic(received: received, sent: sent)
     }
 
     private typealias Field = Slice<UnsafeBufferPointer<UInt8>>
@@ -54,7 +53,17 @@ struct NetworkProcessSample {
         String(validating: field.prefix { $0 != UInt8(ascii: " ") }, as: UTF8.self).flatMap(Double.init)
     }
 
-    func result(seconds: Double) -> NetworkProcesses {
+    func result(since previous: Self, seconds: Double) -> NetworkProcesses {
+        var apps: [String: NetworkTraffic] = [:]
+        for (process, current) in counters {
+            guard let baseline = previous.counters[process], let dot = process.lastIndex(of: ".") else {
+                continue
+            }
+            let change = current.delta(from: baseline)
+            guard change.total > 0 else { continue }
+            let name = String(process[..<dot])
+            apps[name] = (apps[name] ?? NetworkTraffic()) + change
+        }
         let entries = apps.map {
             NetworkProcesses.Entry(id: $0.key, traffic: $0.value.rate(seconds: seconds))
         }

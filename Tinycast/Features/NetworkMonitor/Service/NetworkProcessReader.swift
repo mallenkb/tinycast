@@ -7,7 +7,7 @@ enum NetworkProcessReader {
         let pipe = Pipe()
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/nettop")
-        process.arguments = ["-n", "-x", "-d", "-L", "0", "-J", "bytes_in,bytes_out,rtt_avg,rtt_var"]
+        process.arguments = ["-n", "-x", "-L", "0", "-J", "bytes_in,bytes_out,rtt_avg,rtt_var"]
         process.standardInput = input
         process.standardOutput = pipe
         process.standardError = FileHandle.nullDevice
@@ -42,7 +42,7 @@ enum NetworkProcessReader {
         private var pending = Data()
         private var sample = NetworkProcessSample()
         private var last: TimeInterval?
-        private var baseline = true
+        private var previous: NetworkProcessSample?
 
         mutating func consume(_ chunk: Data) -> NetworkProcesses? {
             pending.append(chunk)
@@ -59,12 +59,15 @@ enum NetworkProcessReader {
                     if line.starts(with: ",bytes_in,".utf8) {
                         let now = ProcessInfo.processInfo.systemUptime
                         if let last {
-                            if !baseline { result = sample.result(seconds: now - last) }
-                            baseline = false
+                            // Buffered headers can arrive together. Never divide by their delivery gap.
+                            if let previous, now - last >= 0.5 {
+                                result = sample.result(since: previous, seconds: now - last)
+                            }
+                            previous = sample
                         }
                         last = now
                         sample = NetworkProcessSample()
-                    } else if !baseline {
+                    } else if last != nil {
                         sample.append(line)
                     }
                 }

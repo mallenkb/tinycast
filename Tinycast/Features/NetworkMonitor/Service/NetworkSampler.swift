@@ -1,3 +1,4 @@
+import CoreWLAN
 import Foundation
 import SystemConfiguration
 
@@ -7,6 +8,7 @@ struct NetworkSampler {
     private var link: (name: String, address: String)?
     private var previousInterfaces: Set<String> = []
     private var buffer = Data()
+    private var wirelessName: String?
 
     init() {
         if let session = SCDynamicStoreCreate(nil, "Tinycast Network Monitor" as CFString, nil, nil),
@@ -23,6 +25,17 @@ struct NetworkSampler {
             try? await Task.sleep(for: .seconds(1), tolerance: .milliseconds(100))
         }
     }
+
+    private static let wireless: Set<String> = {
+        let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
+        return Set(
+            interfaces.compactMap { interface in
+                guard SCNetworkInterfaceGetInterfaceType(interface) == kSCNetworkInterfaceTypeIEEE80211 else {
+                    return nil
+                }
+                return SCNetworkInterfaceGetBSDName(interface) as String?
+            })
+    }()
 
     private static let names: [String: String] = {
         let interfaces = SCNetworkInterfaceCopyAll() as? [SCNetworkInterface] ?? []
@@ -54,10 +67,15 @@ struct NetworkSampler {
         {
             link = Self.activeLink(in: counters)
             previousInterfaces = Set(counters.keys)
+            wirelessName = nil
+            if let name = link?.name, Self.wireless.contains(name) {
+                wirelessName = CWWiFiClient.shared().interface(withName: name)?.ssid()
+            }
         }
         return NetworkSnapshot(
             time: ProcessInfo.processInfo.systemUptime, interfaces: counters, name: link?.name,
-            address: link?.address, displayName: link.map { Self.names[$0.name] ?? $0.name })
+            address: link?.address, displayName: link.map { Self.names[$0.name] ?? $0.name },
+            isWireless: link.map { Self.wireless.contains($0.name) } ?? false, wirelessName: wirelessName)
     }
 
     private static func counters(in data: UnsafeRawBufferPointer, size: Int) -> [String: NetworkTraffic]? {

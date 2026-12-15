@@ -553,6 +553,7 @@
 		84812AE1DE30A2138D3B27CD /* ImageContent.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FC1038413EE2BA3DD08AE14 /* ImageContent.swift */; };
 		84DC02099149C542C886B019 /* EmojiCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = B710F99B5B4E42FFB3EAA8FB /* EmojiCatalog.swift */; };
 		84ED01EE8786B9D874FF32B1 /* SettingsFileJSON.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1752EFD965C5AC8168FAA07F /* SettingsFileJSON.swift */; };
+		854AD287AD1BB06C20780446 /* NetworkMonitorSettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = F7C9D77F29664E04C8D7F134 /* NetworkMonitorSettingsView.swift */; };
 		85734D451C5E8B4E9F1DB8A1 /* RoomGrid.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F749283370AC9B506E6529 /* RoomGrid.swift */; };
 		85B372E9A8F8D00D3A5FA260 /* HyperKey.swift in Sources */ = {isa = PBXBuildFile; fileRef = 95BFA41B0D7F369A8CF1E013 /* HyperKey.swift */; };
 		85BD147032871601E8D17474 /* DictationInsertionAnchor.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1134E671BA35BB2928EDC9F /* DictationInsertionAnchor.swift */; };
@@ -2127,6 +2128,7 @@
 		F6C8B2F6592B65CB6576D247 /* ExtensionAppearancePicker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionAppearancePicker.swift; sourceTree = "<group>"; };
 		F72AE54BB225348B944C2BFA /* PaletteCaretView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PaletteCaretView.swift; sourceTree = "<group>"; };
 		F7420F642776452B469182D0 /* FileSearchResult.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FileSearchResult.swift; sourceTree = "<group>"; };
+		F7C9D77F29664E04C8D7F134 /* NetworkMonitorSettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NetworkMonitorSettingsView.swift; sourceTree = "<group>"; };
 		F7EFE2C8A212D6979C43E9F7 /* RightClick.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RightClick.swift; sourceTree = "<group>"; };
 		F81A385A824D02C1466F8BF8 /* CustomWindowSizesSection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CustomWindowSizesSection.swift; sourceTree = "<group>"; };
 		F85C82C66132C7723272E873 /* ExtensionGridGeometry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ExtensionGridGeometry.swift; sourceTree = "<group>"; };
@@ -2544,6 +2546,14 @@
 				3A383EB4AC59E07074FE3FBF /* NoteWindowPlacement.swift */,
 			);
 			path = Model;
+			sourceTree = "<group>";
+		};
+		23864C07444030DD03354655 /* Settings */ = {
+			isa = PBXGroup;
+			children = (
+				F7C9D77F29664E04C8D7F134 /* NetworkMonitorSettingsView.swift */,
+			);
+			path = Settings;
 			sourceTree = "<group>";
 		};
 		23D42A75084582E88213F309 /* UI */ = {
@@ -4032,6 +4042,7 @@
 			children = (
 				6E5A890D25744EE9893C1279 /* Model */,
 				5EAA18A4BB64A3ECF03A21E6 /* Service */,
+				23864C07444030DD03354655 /* Settings */,
 				D71312AFE315B9A69DDEF8BE /* UI */,
 			);
 			path = NetworkMonitor;
@@ -5591,6 +5602,7 @@
 				B910C3328E5044DFED4E205B /* NetworkActivityView.swift in Sources */,
 				09770EE3E11087972FCEE198 /* NetworkDay.swift in Sources */,
 				0FD64C1002D388BDE2F0380A /* NetworkMonitorCoordinator.swift in Sources */,
+				854AD287AD1BB06C20780446 /* NetworkMonitorSettingsView.swift in Sources */,
 				A856D4128D9FDC7451056F0B /* NetworkMonitorView.swift in Sources */,
 				6DF659E615E3A9FD763FAE20 /* NetworkProcessReader.swift in Sources */,
 				2BEAF95BCE9027C93EBCF88C /* NetworkProcessSample.swift in Sources */,

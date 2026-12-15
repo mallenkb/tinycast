@@ -37,10 +37,6 @@ struct GeneralSettingsView: View {
                     SettingsRowTitle(.generalGeneral, "Show in menu bar")
                     Text("Shortcuts still work when the menu bar icon is hidden.")
                 }
-                Toggle(isOn: $settings.networkMonitorEnabled) {
-                    SettingsRowTitle(.generalGeneral, "Network monitor")
-                    Text("Show speeds in the menu bar and save daily totals on this Mac.")
-                }
                 Toggle(isOn: $settings.automaticallyCheckForUpdates) {
                     SettingsRowTitle(.generalGeneral, "Automatically check for updates")
                     Text("You can still check for updates manually.")

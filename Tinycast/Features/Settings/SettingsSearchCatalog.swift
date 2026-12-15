@@ -108,8 +108,13 @@ enum SettingsSearchCatalog {
     static let entries: [SettingsSearchEntry] =
         general + applications + systemSettings + systemActions + commands + quicklinks
         + appleShortcuts + fallbacks + clipboard + snippets + fileSearch + windowManagement
-        + navigation + notes + calendar + weather + emoji + ai + quickActions + dictation + extensions + permissions
-        + backup + about
+        + navigation + notes + calendar + weather + networkMonitor + emoji + ai + quickActions + dictation
+        + extensions + permissions + backup + about
+
+    private static let networkMonitor: [SettingsSearchEntry] = [
+        .init(pane: .networkMonitor, keywords: ["bandwidth", "traffic", "internet", "upload", "download", "usage"]),
+        .init(.networkMonitor, "Show in menu bar", keywords: ["speed", "menubar", "data", "monitor"])
+    ]
 
     private static var weather: [SettingsSearchEntry] {
         [
@@ -133,9 +138,6 @@ enum SettingsSearchCatalog {
         .init(
             .generalGeneral, "Show in menu bar",
             keywords: ["menubar", "status item", "icon", "hide"]),
-        .init(
-            .generalGeneral, "Network monitor",
-            keywords: ["bandwidth", "traffic", "internet", "upload", "download", "usage", "menubar"]),
         .init(
             .generalGeneral, "Automatically check for updates",
             keywords: ["software", "update", "automatic", "disable", "popup"]),
