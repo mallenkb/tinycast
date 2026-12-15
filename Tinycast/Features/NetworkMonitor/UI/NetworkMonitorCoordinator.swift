@@ -8,20 +8,17 @@ final class NetworkMonitorCoordinator {
     private(set) var days: NetworkUsageStore.Days = [:]
     private(set) var now = Date()
     private(set) var connection: NetworkSnapshot?
+    private(set) var publicAddress: PublicAddress?
     private(set) var processes: NetworkProcesses?
     private(set) var processUnavailable = false
     private(set) var storageError = false
-    private(set) var publicAddress: PublicAddress?
-    private(set) var lookingUp = false
-    private(set) var lookupFailed = false
 
     @ObservationIgnored private var sampling: Task<Void, Never>?
-    @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var lookup: Task<Void, Never>?
+    @ObservationIgnored private var reading: Task<Void, Never>?
     @ObservationIgnored private var saving: Task<Void, Never>?
     @ObservationIgnored private var dirty: Set<NetworkDay> = []
     @ObservationIgnored private var loaded = false
-    @ObservationIgnored private var visible = false
     @ObservationIgnored private var lastSampleDate = Date()
     @ObservationIgnored private var lastSave: TimeInterval = 0
     @ObservationIgnored private let store: NetworkUsageStore
@@ -50,12 +47,16 @@ final class NetworkMonitorCoordinator {
                     if needsLoad { await load() }
                 }
             }
-            if visible { startReading() }
+            startReading()
         } else {
             sampling?.cancel()
             sampling = nil
-            setVisible(false)
+            reading?.cancel()
+            reading = nil
+            processes = nil
+            processUnavailable = false
             save()
+            clearAddress()
             connection = nil
             history = []
             rate = NetworkTraffic()
@@ -63,7 +64,9 @@ final class NetworkMonitorCoordinator {
     }
 
     func shutdown() async {
+        let reader = reading
         setEnabled(false)
+        await reader?.value
         await saving?.value
     }
 
@@ -87,15 +90,50 @@ final class NetworkMonitorCoordinator {
         }
     }
 
+    private func clearAddress() {
+        lookup?.cancel()
+        lookup = nil
+        publicAddress = nil
+    }
+
+    private func updateAddress(for snapshot: NetworkSnapshot) {
+        if connection?.name != snapshot.name || connection?.address != snapshot.address
+            || connection?.wirelessName != snapshot.wirelessName
+        {
+            clearAddress()
+        }
+        guard snapshot.address != nil else { return }
+        if snapshot.configurationChanged || now.timeIntervalSince(lastSampleDate) > 60 {
+            lookup?.cancel()
+            lookup = nil
+        }
+        guard lookup == nil else { return }
+        lookup = Task { [weak self] in
+            var retry = 30
+            while !Task.isCancelled {
+                let address = try? await PublicAddress.lookup()
+                guard !Task.isCancelled else { return }
+                if let address {
+                    self?.publicAddress = address
+                    retry = 30
+                    try? await Task.sleep(for: .seconds(900))
+                } else {
+                    try? await Task.sleep(for: .seconds(retry))
+                    retry = min(300, retry * 2)
+                }
+            }
+        }
+    }
+
     private func record(_ snapshot: NetworkSnapshot) {
         now = Date()
+        updateAddress(for: snapshot)
         let day = NetworkDay(now, calendar: calendar)
         if days[day] == nil {
             if loaded { save() }
             days[day] = NetworkTraffic()
             dirty.insert(day)
         }
-        if connection?.name != snapshot.name || connection?.address != snapshot.address { clearLookup() }
         defer {
             connection = snapshot
             lastSampleDate = now
@@ -136,46 +174,19 @@ final class NetworkMonitorCoordinator {
         }
     }
 
-    func setVisible(_ shown: Bool) {
-        visible = shown
-        if shown && sampling != nil {
-            startReading()
-        } else {
-            reading?.cancel()
-            reading = nil
-            processes = nil
-            clearLookup()
-        }
-    }
-
     private func startReading() {
-        guard reading == nil else { return }
-        processUnavailable = false
         reading = Task { [weak self] in
-            try? await NetworkProcessReader.monitor { [weak self] sample in
-                if !Task.isCancelled { self?.processes = sample }
+            while !Task.isCancelled {
+                try? await NetworkProcessReader.monitor { [weak self] sample in
+                    guard !Task.isCancelled else { return }
+                    self?.processUnavailable = false
+                    self?.processes = sample
+                }
+                guard !Task.isCancelled else { return }
+                self?.processes = nil
+                self?.processUnavailable = true
+                try? await Task.sleep(for: .seconds(5))
             }
-            if !Task.isCancelled { self?.processUnavailable = true }
-        }
-    }
-
-    private func clearLookup() {
-        lookup?.cancel()
-        lookup = nil
-        publicAddress = nil
-        lookingUp = false
-        lookupFailed = false
-    }
-
-    func lookupAddress() {
-        clearLookup()
-        lookingUp = true
-        lookup = Task { [weak self] in
-            let address = try? await PublicAddress.lookup()
-            guard !Task.isCancelled else { return }
-            self?.publicAddress = address
-            self?.lookupFailed = address == nil
-            self?.lookingUp = false
         }
     }
 }

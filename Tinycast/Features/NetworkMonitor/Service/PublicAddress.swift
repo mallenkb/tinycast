@@ -15,12 +15,18 @@ struct PublicAddress: Decodable, Sendable {
     @concurrent static func lookup() async throws -> Self {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.urlCache = nil
-        configuration.timeoutIntervalForRequest = 8
+        configuration.timeoutIntervalForRequest = 4
         let session = URLSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
-        guard let url = URL(string: "https://ipinfo.io/json") else { throw URLError(.badURL) }
-        let (data, response) = try await session.data(from: url)
-        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
-        return try JSONDecoder().decode(Self.self, from: data)
+        for endpoint in ["https://ipinfo.io/json", "https://api64.ipify.org?format=json"] {
+            try Task.checkCancellation()
+            guard let url = URL(string: endpoint),
+                let (data, response) = try? await session.data(from: url),
+                (response as? HTTPURLResponse)?.statusCode == 200,
+                let address = try? JSONDecoder().decode(Self.self, from: data), !address.ip.isEmpty
+            else { continue }
+            return address
+        }
+        throw URLError(.badServerResponse)
     }
 }

@@ -12,6 +12,9 @@ enum Theme {
         static let surface = Colors.adaptive(
             dark: NSColor(srgbRed: 36 / 255, green: 36 / 255, blue: 39 / 255, alpha: 1),
             light: NSColor(srgbRed: 252 / 255, green: 252 / 255, blue: 253 / 255, alpha: 1))
+        static let border = Colors.adaptive(
+            dark: NSColor(srgbRed: 32 / 255, green: 32 / 255, blue: 35 / 255, alpha: 1),
+            light: .srgbInk(0, alpha: 0.10))
         static let control = Colors.adaptive(
             dark: NSColor(srgbRed: 53 / 255, green: 53 / 255, blue: 57 / 255, alpha: 1),
             light: NSColor(srgbRed: 238 / 255, green: 238 / 255, blue: 241 / 255, alpha: 1))

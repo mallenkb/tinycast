@@ -21,6 +21,8 @@ struct DictationWritingSettingsView: View {
     @State private var download: Task<Void, Never>?
     @State private var operationID = UUID()
     @State private var previewApp = DictationPreviewApp.slack
+    @State private var showsPreview = false
+    @State private var showsFormatting = false
     @State private var showsDetailedPreview = false
     @State private var showsMoreOptions = false
 
@@ -63,16 +65,22 @@ struct DictationWritingSettingsView: View {
                 }
                 .settingsAnchor(.dictationCleanup)
                 Section {
-                    cleanupSample
-                    DisclosureGroup("Try your own transcript", isExpanded: $showsDetailedPreview) {
-                        if showsDetailedPreview { DictationCleanupStage(app: $previewApp) }
+                    DisclosureGroup("Preview", isExpanded: $showsPreview) {
+                        cleanupSample
+                        DisclosureGroup("Try your own transcript", isExpanded: $showsDetailedPreview) {
+                            if showsPreview && showsDetailedPreview { DictationCleanupStage(app: $previewApp) }
+                        }
                     }
-                } header: {
-                    Text("Preview")
+                    DisclosureGroup("Formatting", isExpanded: $showsFormatting) {
+                        formatOptions
+                    }
+                    DictationAppOverrides()
                 }
-                formatSection
-                moreOptionsSection
-                DictationAppOverridesSection()
+                .onChange(of: navigation.scrollRequest, initial: true) { _, request in
+                    if case .row(.dictationCleanup, _) = request?.target {
+                        showsFormatting = true
+                    }
+                }
             }
             if page == .transforms && !editorVisible {
                 Section {
@@ -305,106 +313,97 @@ struct DictationWritingSettingsView: View {
         }
     }
 
-    @ViewBuilder private var formatSection: some View {
+    @ViewBuilder private var formatOptions: some View {
         @Bindable var settings = settings
         let kind = previewApp.kind
         let format = settings.dictationFormatsByApp ? settings.dictationAppFormats[kind] : .full
         let arranges = settings.dictationCleanupMode == .advanced || settings.dictationCleanupMode == .smart
-        Section {
-            if settings.dictationFormatsByApp {
-                SettingsRow(title: kind.settingsApps, subtitle: kind.settingsEffect(of: format)) {
-                    DictationPreviewAppIcon(app: previewApp)
-                } trailing: {
-                    Picker(kind.settingsFormatHeader, selection: $settings.dictationAppFormats[kind]) {
-                        ForEach(DictationFormat.allCases, id: \.self) { Text($0.settingsTitle).tag($0) }
-                    }
-                    .pickerStyle(.segmented)
-                    .labelsHidden()
-                    .fixedSize()
-                }
-            } else {
-                SettingsRow(
-                    title: String(localized: "Same format in every app"),
-                    subtitle: String(localized: "Paragraphs and lists everywhere.")
-                ) {
-                    EmptyView()
-                }
-            }
-            if format == .full {
-                HStack(spacing: Theme.Spacing.lg) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        SettingsRowTitle(.dictationCleanup, "Paragraphs")
-                        if !arranges {
-                            Text("Needs Advanced or Smart cleanup").font(.caption).foregroundStyle(.secondary)
-                        }
-                    }
-                    Spacer(minLength: Theme.Spacing.lg)
-                    Picker("Paragraphs", selection: $settings.dictationParagraphs) {
-                        Text("At pauses and topic changes").tag(DictationParagraphs.automatic)
-                        Text("When I say \u{201C}new paragraph\u{201D}").tag(DictationParagraphs.spoken)
-                        Text("Never").tag(DictationParagraphs.never)
-                    }
-                    .labelsHidden()
-                    .fixedSize()
-                }
-                .settingsEnabled(arranges)
-            }
-        } header: {
-            HStack {
-                Text(verbatim: settings.dictationFormatsByApp
-                    ? kind.settingsFormatHeader : String(localized: "Format"))
-                Spacer()
-                if settings.dictationFormatsByApp && format != DictationAppFormats.suggested(for: kind) {
-                    Button("Use suggested") { settings.dictationAppFormats[kind] = DictationAppFormats.suggested(for: kind) }
-                        .buttonStyle(.link)
-                        .font(.caption)
-                }
+        Toggle(isOn: $settings.dictationFormatsByApp) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                SettingsRowTitle(.dictationCleanup, "Format for each app")
+                Text("Off gives every app paragraphs and lists.").font(.caption).foregroundStyle(.secondary)
             }
         }
-    }
-
-    @ViewBuilder private var moreOptionsSection: some View {
-        @Bindable var settings = settings
-        Section {
-            DisclosureGroup(isExpanded: $showsMoreOptions) {
-                Toggle(isOn: $settings.dictationFormatsByApp) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        SettingsRowTitle(.dictationCleanup, "Format for each app")
-                        Text("Off gives every app paragraphs and lists.").font(.caption).foregroundStyle(.secondary)
-                    }
+        .toggleStyle(.switch)
+        if settings.dictationFormatsByApp {
+            Picker("Application", selection: $previewApp) {
+                ForEach(DictationPreviewApp.allCases) { app in
+                    Text(verbatim: app.kind.settingsTitle).tag(app)
                 }
-                .toggleStyle(.switch)
-                Toggle(isOn: $settings.dictationDetectsWebApps) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Text("Recognize web apps in browsers")
-                        Text("Gmail, Slack and ChatGPT in a tab get their own format. Reads the tab's address.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .toggleStyle(.switch)
-                .disabled(!settings.dictationFormatsByApp)
-                Toggle(isOn: $settings.dictationDetectsTerminalAgents) {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                        Text("Recognize coding agents in terminals")
-                        Text("claude and codex in a terminal count as AI tools. Reads the window title.")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                .toggleStyle(.switch)
-                .disabled(!settings.dictationFormatsByApp)
-                HStack {
-                    Spacer()
-                    Button("Reset formats to suggested") { settings.dictationAppFormats = DictationAppFormats() }
-                        .disabled(settings.dictationAppFormats == DictationAppFormats())
-                }
-            } label: {
-                Button {
-                    withAnimation { showsMoreOptions.toggle() }
-                } label: {
-                    Text("More options").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
             }
+            SettingsRow(title: kind.settingsApps, subtitle: kind.settingsEffect(of: format)) {
+                DictationPreviewAppIcon(app: previewApp)
+            } trailing: {
+                Picker(kind.settingsFormatHeader, selection: $settings.dictationAppFormats[kind]) {
+                    ForEach(DictationFormat.allCases, id: \.self) { Text($0.settingsTitle).tag($0) }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
+                .fixedSize()
+            }
+        } else {
+            SettingsRow(
+                title: String(localized: "Same format in every app"),
+                subtitle: String(localized: "Paragraphs and lists everywhere.")
+            ) {
+                EmptyView()
+            }
+        }
+        if format == .full {
+            HStack(spacing: Theme.Spacing.lg) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    SettingsRowTitle(.dictationCleanup, "Paragraphs")
+                    if !arranges {
+                        Text("Needs Advanced or Smart cleanup").font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer(minLength: Theme.Spacing.lg)
+                Picker("Paragraphs", selection: $settings.dictationParagraphs) {
+                    Text("At pauses and topic changes").tag(DictationParagraphs.automatic)
+                    Text("When I say \u{201C}new paragraph\u{201D}").tag(DictationParagraphs.spoken)
+                    Text("Never").tag(DictationParagraphs.never)
+                }
+                .labelsHidden()
+                .fixedSize()
+            }
+            .settingsEnabled(arranges)
+        }
+        if settings.dictationFormatsByApp && format != DictationAppFormats.suggested(for: kind) {
+            Button("Use suggested") { settings.dictationAppFormats[kind] = DictationAppFormats.suggested(for: kind) }
+                .buttonStyle(.link)
+                .font(.caption)
+        }
+        DisclosureGroup(isExpanded: $showsMoreOptions) {
+            Toggle(isOn: $settings.dictationDetectsWebApps) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("Recognize web apps in browsers")
+                    Text("Gmail, Slack and ChatGPT in a tab get their own format. Reads the tab's address.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .disabled(!settings.dictationFormatsByApp)
+            Toggle(isOn: $settings.dictationDetectsTerminalAgents) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                    Text("Recognize coding agents in terminals")
+                    Text("claude and codex in a terminal count as AI tools. Reads the window title.")
+                        .font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            .toggleStyle(.switch)
+            .disabled(!settings.dictationFormatsByApp)
+            HStack {
+                Spacer()
+                Button("Reset formats to suggested") { settings.dictationAppFormats = DictationAppFormats() }
+                    .disabled(settings.dictationAppFormats == DictationAppFormats())
+            }
+        } label: {
+            Button {
+                withAnimation { showsMoreOptions.toggle() }
+            } label: {
+                Text("More options").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
     }
 
@@ -517,13 +516,15 @@ struct DictationWritingSettingsView: View {
     }
 }
 
-private struct DictationAppOverridesSection: View {
+private struct DictationAppOverrides: View {
     @Environment(AppSettings.self) private var settings
     @Environment(DictationWritingCoordinator.self) private var writing
     @State private var picking = false
 
     var body: some View {
-        Section {
+        DisclosureGroup("App overrides") {
+            Text("Use a different cleanup or transform when dictating into these apps.")
+                .font(.caption).foregroundStyle(.secondary)
             ForEach(settings.dictationAppOverrides.keys.sorted(), id: \.self) { bundleID in
                 DictationAppOverrideRow(
                     bundleID: bundleID, transforms: writing.store.savedTransforms, override: override(for: bundleID)
@@ -538,10 +539,6 @@ private struct DictationAppOverridesSection: View {
                         picking = false
                     }
                 }
-        } header: {
-            Text("App overrides")
-        } footer: {
-            Text("Use a different cleanup or transform when dictating into these apps.")
         }
     }
 

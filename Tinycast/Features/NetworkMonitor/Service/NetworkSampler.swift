@@ -61,8 +61,8 @@ struct NetworkSampler {
         }
         guard let counters = buffer.withUnsafeBytes({ Self.counters(in: $0, size: size) }) else { return nil }
         let changed =
-            store.flatMap { SCDynamicStoreCopyNotifiedKeys($0) }.map { CFArrayGetCount($0) != 0 } ?? true
-        if changed || !previousInterfaces.isSuperset(of: counters.keys)
+            store.flatMap { SCDynamicStoreCopyNotifiedKeys($0) }.map { CFArrayGetCount($0) != 0 }
+        if (changed ?? true) || !previousInterfaces.isSuperset(of: counters.keys)
             || previousInterfaces.count != counters.count
         {
             link = Self.activeLink(in: counters)
@@ -75,7 +75,8 @@ struct NetworkSampler {
         return NetworkSnapshot(
             time: ProcessInfo.processInfo.systemUptime, interfaces: counters, name: link?.name,
             address: link?.address, displayName: link.map { Self.names[$0.name] ?? $0.name },
-            isWireless: link.map { Self.wireless.contains($0.name) } ?? false, wirelessName: wirelessName)
+            isWireless: link.map { Self.wireless.contains($0.name) } ?? false, wirelessName: wirelessName,
+            configurationChanged: changed == true)
     }
 
     private static func counters(in data: UnsafeRawBufferPointer, size: Int) -> [String: NetworkTraffic]? {

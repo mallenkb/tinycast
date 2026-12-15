@@ -32,9 +32,7 @@ struct NetworkMonitorView: View {
         .frame(width: Style.width)
         .background(Style.surface)
         .clipShape(RoundedRectangle(cornerRadius: Style.corner))
-        .overlay { RoundedRectangle(cornerRadius: Style.corner).strokeBorder(Style.rule) }
-        .onAppear { monitor.setVisible(true) }
-        .onDisappear { monitor.setVisible(false) }
+        .overlay { RoundedRectangle(cornerRadius: Style.corner).strokeBorder(Style.border) }
     }
 
     private var header: some View {

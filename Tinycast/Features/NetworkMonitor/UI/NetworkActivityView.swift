@@ -24,8 +24,8 @@ struct NetworkActivityView: View {
 
     private var apps: some View {
         let entries = monitor.processes?.entries ?? []
-        let download = Column(entries.map { $0.traffic.received })
-        let upload = Column(entries.map { $0.traffic.sent })
+        let download = Column(entries.compactMap { $0.traffic?.received })
+        let upload = Column(entries.compactMap { $0.traffic?.sent })
         return VStack(spacing: 0) {
             HStack(spacing: Theme.Spacing.md) {
                 Text("Apps").font(.system(size: 13, weight: .semibold))
@@ -53,12 +53,11 @@ struct NetworkActivityView: View {
                     LazyVStack(spacing: 0) {
                         ForEach(entries.prefix(expanded ? entries.count : 5)) { app in
                             HStack(spacing: Theme.Spacing.md) {
-                                Image(systemName: symbol(for: app.id)).frame(width: 16)
-                                    .foregroundStyle(Style.secondary).accessibilityHidden(true)
-                                Text(verbatim: app.id).lineLimit(1).truncationMode(.middle)
+                                NetworkProcessIcon(app: app)
+                                Text(verbatim: app.id.name).lineLimit(1).truncationMode(.middle)
                                 Spacer(minLength: 0)
-                                value(app.traffic.received, in: download)
-                                value(app.traffic.sent, in: upload)
+                                value(app.traffic?.received, in: download)
+                                value(app.traffic?.sent, in: upload)
                             }
                             .frame(height: 28)
                         }
@@ -100,7 +99,16 @@ struct NetworkActivityView: View {
         }.frame(width: 50, alignment: .trailing)
     }
 
-    private func value(_ amount: Int64, in column: Column) -> some View {
+    @ViewBuilder
+    private func value(_ amount: Int64?, in column: Column) -> some View {
+        if let amount {
+            speedValue(amount, in: column)
+        } else {
+            Text(verbatim: "–").foregroundStyle(Style.secondary).frame(width: 50, alignment: .trailing)
+        }
+    }
+
+    private func speedValue(_ amount: Int64, in column: Column) -> some View {
         let number = Double(amount) / column.divisor
         let text =
             number > 0 && number < 0.1 ? "<0.1" : number.formatted(.number.precision(.fractionLength(0...1)))
@@ -109,19 +117,6 @@ struct NetworkActivityView: View {
             .lineLimit(1).minimumScaleFactor(0.8)
             .frame(width: 50, alignment: .trailing)
             .accessibilityLabel(Text(verbatim: TrafficFormat.speed(amount)))
-    }
-
-    private func symbol(for name: String) -> String {
-        switch name.lowercased() {
-        case "safari", "com.apple.webkit.networking": "safari"
-        case "icloud drive", "bird", "cloudd", "nsurlsessiond": "cloud"
-        case "messages", "imagent": "message"
-        case "music": "music.note"
-        case "codex", "terminal", "iterm2", "zsh", "bash": "terminal"
-        case "claude": "cube"
-        case "microsoft edge", "google chrome", "firefox": "globe"
-        default: "app"
-        }
     }
 
     private func speed(
@@ -139,5 +134,31 @@ struct NetworkActivityView: View {
             }.frame(height: 37)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+}
+
+private struct NetworkProcessIcon: View {
+    let app: NetworkProcesses.Entry
+    @State private var icon: NSImage?
+
+    var body: some View {
+        Group {
+            if let icon {
+                Image(nsImage: icon).resizable().scaledToFit()
+            } else {
+                Image(systemName: "app").foregroundStyle(Theme.NetworkMonitor.secondary)
+            }
+        }
+        .frame(width: 16, height: 16)
+        .accessibilityHidden(true)
+        .task(id: app.id.path == nil ? app.processID : nil) {
+            icon = nil
+            if let path = app.id.path, let image = await IconCache.loadAsync(forFile: path) {
+                guard !Task.isCancelled else { return }
+                icon = image
+            } else if !Task.isCancelled {
+                icon = NSRunningApplication(processIdentifier: app.processID)?.icon
+            }
+        }
     }
 }

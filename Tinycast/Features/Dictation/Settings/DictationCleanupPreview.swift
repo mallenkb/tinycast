@@ -84,7 +84,7 @@ struct DictationCleanupLevelPicker: View {
     private static let levels: [DictationCleanupMode] = [.off, .basic, .advanced, .smart]
 
     var body: some View {
-        LabeledContent {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
             Picker("Cleanup", selection: $mode) {
                 ForEach(Self.levels, id: \.self) { level in
                     Text(Self.title(level)).tag(level)
@@ -92,9 +92,6 @@ struct DictationCleanupLevelPicker: View {
             }
             .pickerStyle(.segmented)
             .labelsHidden()
-            .fixedSize()
-        } label: {
-            Text("Cleanup")
             Text(Self.summary(mode)).font(.caption).foregroundStyle(.secondary)
         }
     }

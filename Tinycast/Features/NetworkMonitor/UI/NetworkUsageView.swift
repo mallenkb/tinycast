@@ -131,21 +131,7 @@ struct NetworkUsageView: View {
                 Text(verbatim: monitor.connection?.address.map { "💻  " + $0 } ?? "–")
             }
             row("Public IP") {
-                if let address = monitor.publicAddress {
-                    Text(verbatim: address.flag + "  " + address.ip)
-                } else if monitor.lookingUp {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Button {
-                        monitor.lookupAddress()
-                    } label: {
-                        Text(monitor.lookupFailed ? "Retry" : "Look up")
-                            .padding(.horizontal, Theme.Spacing.lg).frame(height: 25)
-                            .background(Style.control, in: RoundedRectangle(cornerRadius: 7))
-                    }
-                    .buttonStyle(.plain)
-                    .help("Look up your IP address with ipinfo.io.")
-                }
+                Text(verbatim: monitor.publicAddress.map { $0.flag.isEmpty ? $0.ip : $0.flag + "  " + $0.ip } ?? "–")
             }
         }
         .padding(.top, Style.tabInset)

@@ -1,7 +1,12 @@
 import Foundation
 
 struct NetworkProcessSample {
-    private var counters: [String: NetworkTraffic] = [:]
+    private struct ProcessKey: Hashable {
+        let name: String
+        let pid: Int32
+    }
+
+    private var counters: [ProcessKey: NetworkTraffic] = [:]
     private var latency = Mean()
     private var jitter = Mean()
 
@@ -31,12 +36,13 @@ struct NetworkProcessSample {
         }
         guard let outgoing = Self.popField(&fields), let incoming = Self.popField(&fields),
             let name = String(bytes: fields, encoding: .utf8)?.trimmingCharacters(in: .whitespaces),
-            let dot = name.lastIndex(of: "."), Int32(name[name.index(after: dot)...]) != nil,
+            let dot = name.lastIndex(of: "."), let pid = Int32(name[name.index(after: dot)...]),
             let received = String(validating: incoming, as: UTF8.self).flatMap(Int64.init),
             let sent = String(validating: outgoing, as: UTF8.self).flatMap(Int64.init),
             received >= 0 && sent >= 0
         else { return }
-        counters[name] = NetworkTraffic(received: received, sent: sent)
+        let process = ProcessKey(name: String(name[..<dot]), pid: pid)
+        counters[process] = NetworkTraffic(received: received, sent: sent)
     }
 
     private typealias Field = Slice<UnsafeBufferPointer<UInt8>>
@@ -53,27 +59,35 @@ struct NetworkProcessSample {
         String(validating: field.prefix { $0 != UInt8(ascii: " ") }, as: UTF8.self).flatMap(Double.init)
     }
 
-    func result(since previous: Self, seconds: Double) -> NetworkProcesses {
-        var apps: [String: NetworkTraffic] = [:]
+    var processCount: Int { counters.count }
+
+    func result(
+        since previous: Self? = nil, seconds: Double = 1,
+        owner: (Int32, String) -> NetworkProcesses.Owner
+    ) -> NetworkProcesses {
+        var apps: [NetworkProcesses.Owner: (pid: Int32, traffic: NetworkTraffic)] = [:]
         for (process, current) in counters {
-            guard let baseline = previous.counters[process], let dot = process.lastIndex(of: ".") else {
-                continue
+            var change = NetworkTraffic()
+            if let previous {
+                guard let baseline = previous.counters[process] else { continue }
+                change = current.delta(from: baseline)
+                guard change.total > 0 else { continue }
             }
-            let change = current.delta(from: baseline)
-            guard change.total > 0 else { continue }
-            let name = String(process[..<dot])
-            apps[name] = (apps[name] ?? NetworkTraffic()) + change
+            let key = owner(process.pid, process.name)
+            let app = apps[key] ?? (pid: process.pid, traffic: NetworkTraffic())
+            apps[key] = (min(app.pid, process.pid), app.traffic + change)
         }
-        let entries = apps.map {
-            NetworkProcesses.Entry(id: $0.key, traffic: $0.value.rate(seconds: seconds))
+        let entries = apps.sorted {
+            if $0.value.traffic.total != $1.value.traffic.total {
+                return $0.value.traffic.total > $1.value.traffic.total
+            }
+            if $0.key.name != $1.key.name { return $0.key.name < $1.key.name }
+            return ($0.key.path ?? "") < ($1.key.path ?? "")
+        }.map {
+            NetworkProcesses.Entry(
+                id: $0.key, processID: $0.value.pid,
+                traffic: previous == nil ? nil : $0.value.traffic.rate(seconds: seconds))
         }
-        .sorted {
-            if $0.traffic.total == $1.traffic.total { return $0.id < $1.id }
-            return $0.traffic.total > $1.traffic.total
-        }
-        return NetworkProcesses(
-            entries: entries,
-            latency: latency.value,
-            jitter: jitter.value)
+        return NetworkProcesses(entries: entries, latency: latency.value, jitter: jitter.value)
     }
 }
