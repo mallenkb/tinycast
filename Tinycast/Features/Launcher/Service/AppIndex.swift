@@ -427,7 +427,7 @@ final class AppIndex {
         .map(AppEntry.init)
         .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
 
-    private var discoveredEntries: [AppEntry] = []
+    private var discoveredEntries: ArraySlice<AppEntry> = []
     private var customCommandEntries: [AppEntry] = []
     private var windowCommandEntries: [AppEntry] = []
     private var customWindowSizeEntries: [AppEntry] = []
@@ -623,18 +623,17 @@ final class AppIndex {
             let scopes = settings?.searchScopes ?? SearchScopes.defaults
             let reusingPanes = paneCache
             let languages = BundleLocalization.indexedLanguages(SystemLanguages.preferred)
-            let reusing = BundleNameCache(reusing: nameCache, languages: languages)
+            let nameScan = BundleNameCache.Scan(reusing: nameCache, languages: languages)
             let (found, cache, panes) = await Task.detached(priority: .utility) {
                 autoreleasepool {
                     AppIndex.scan(
-                        scopes: scopes, languages: languages, cache: reusing, paneCache: reusingPanes)
+                        scopes: scopes, languages: languages, nameScan: nameScan, paneCache: reusingPanes)
                 }
             }.value
             nameCache = cache
             paneCache = panes
-            guard found != discoveredEntries else { continue }
-            discoveredEntries = found
-            publishEntries()
+            guard !found.elementsEqual(discoveredEntries) else { continue }
+            publishEntries(discovered: found[...])
         } while refreshPending
         onScan?()
     }
@@ -646,18 +645,18 @@ final class AppIndex {
     }
 
     nonisolated private static func scan(
-        scopes: [String], languages: [String], cache: BundleNameCache,
+        scopes: [String], languages: [String], nameScan: BundleNameCache.Scan,
         paneCache: SettingsPaneScanner.Cache?
     ) -> ([AppEntry], BundleNameCache, SettingsPaneScanner.Cache?) {
         Signposts.interval("AppIndex.scan") {
-            var cache = cache
+            var nameScan = nameScan
             var indexByBundleID: [String: Int] = [:]
             var paths = Set<String>()
             var result: [AppEntry] = []
             for url in SearchScopes.appBundles(in: scopes) {
                 let path = url.resolvingSymlinksInPath().standardizedFileURL.path
                 guard paths.insert(path).inserted else { continue }
-                var entry = application(at: url, path: path, cache: &cache)
+                var entry = application(at: url, path: path, nameScan: &nameScan)
                 if let bundleID = entry.bundleID {
                     if let first = indexByBundleID[bundleID] {
                         entry.primaryInstallationID = result[first].id
@@ -695,22 +694,25 @@ final class AppIndex {
             // Settings panes are `.appex` bundles, which carry no Spotlight alternate names.
             let (panes, panesCache) = SettingsPaneScanner.scan(languages: languages, cache: paneCache)
             // Named here, not at publish: romanizing a CJK index is ~50 ms of main-actor time.
-            return (AppIndex.named(apps + panes), cache, panesCache)
+            return (AppIndex.named(apps + panes), nameScan.current, panesCache)
         }
     }
 
     nonisolated private static func application(
-        at url: URL, path: String, cache: inout BundleNameCache
+        at url: URL, path: String, nameScan: inout BundleNameCache.Scan
     ) -> AppEntry {
         autoreleasepool {
             let info = CFBundleCopyInfoDictionaryForURL(url as CFURL) as? [String: Any]
             let fileName = EntryNaming.strippingAppExtension(url.lastPathComponent)
-            let names = cache.names(
+            let names = nameScan.names(
                 for: url, base: fileName, developmentRegion: info?["CFBundleDevelopmentRegion"] as? String)
             let alternates = info?["CFBundleAlternateNames"] as? [String] ?? []
             let declared = info.flatMap(AppDisplayName.inInfo)
+            // Directory enumeration attaches a resource cache that launch URLs don't need.
+            let launchURL = URL(
+                filePath: url.path, directoryHint: url.hasDirectoryPath ? .isDirectory : .notDirectory)
             var entry = AppEntry(
-                id: path, name: names.first ?? fileName, url: url,
+                id: path, name: names.first ?? fileName, url: launchURL,
                 bundleID: info?["CFBundleIdentifier"] as? String, kind: .application,
                 subtitle: AppDisplayName.named(info?["CFBundleShortVersionString"]),
                 alternateTitles: Array(names.dropFirst()) + alternates,
@@ -729,20 +731,28 @@ final class AppIndex {
         }
     }
 
-    private func publishEntries() {
-        // Each slice arrives in its own display order; the slice order is the section order.
-        let updated =
-            Self.named(meetingEntries) + discoveredEntries
-            + Self.named(
-                extensionEntries + quicklinkEntries + appleShortcutEntries + snippetEntries
-                    + Self.systemActionEntries + windowLayoutEntries + windowRoomEntries
-                    + windowCommandEntries
-                    + customWindowSizeEntries + customCommandEntries + quickActionEntries
-                    + commandEntries)
+    private func publishEntries(discovered newEntries: ArraySlice<AppEntry>? = nil) {
+        let discovered = newEntries ?? discoveredEntries
+        let commands = Self.named(
+            extensionEntries + quicklinkEntries + appleShortcutEntries + snippetEntries
+                + Self.systemActionEntries + windowLayoutEntries + windowRoomEntries
+                + windowCommandEntries + customWindowSizeEntries + customCommandEntries
+                + quickActionEntries + commandEntries)
+        var updated = Self.named(meetingEntries)
+        updated.reserveCapacity(updated.count + discovered.count + commands.count)
+        updated.append(contentsOf: discovered)
+        updated.append(contentsOf: commands)
         guard updated != searchEntries else { return }
+        // Keep the scanned section for future updates without copying the app list.
+        discoveredEntries = updated.dropFirst(meetingEntries.count).prefix(discovered.count)
         searchEntries = updated
-        apps = updated.filter(\.isPrimaryInstallation)
+        apps = Self.primaryInstallations(in: updated)
         entriesRevision &+= 1
+    }
+
+    private static func primaryInstallations(in entries: [AppEntry]) -> [AppEntry] {
+        guard entries.contains(where: { !$0.isPrimaryInstallation }) else { return entries }
+        return entries.filter(\.isPrimaryInstallation)
     }
 
     func matches(_ query: String, limit: Int = 200) -> [AppEntry] {
@@ -813,7 +823,7 @@ final class AppIndex {
                 }
                 return Results(entries: visible, matchCount: matchCount)
             }
-            let split = favorites.ordered(visible.filter(\.isPrimaryInstallation))
+            let split = favorites.ordered(Self.primaryInstallations(in: visible))
             let suggested =
                 showsSuggestions ? suggestions(from: split.rest, usage: usage, hotKeys: hotKeys) : []
             let shown = Set((split.favorites + suggested).map(\.id))

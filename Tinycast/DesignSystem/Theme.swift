@@ -64,6 +64,10 @@ enum Theme {
         static let dictationTranscriptVerticalInset: CGFloat = 13
         static let dictationRoomyInset: CGFloat = 16
         static let dictationStatusGap: CGFloat = 7
+        static let dictationTabInset: CGFloat = 3
+        static let dictationTabVertical: CGFloat = 7
+        static let dictationRowHorizontal: CGFloat = 3
+        static let dictationComparisonGap: CGFloat = 16
         static let dictationTranscriptInset: CGFloat = 17
         static let dictationPanelBottomInset: CGFloat = 16
         static let xs: CGFloat = 4
@@ -108,6 +112,7 @@ enum Theme {
         /// A pill holding a square thumbnail; a full capsule fights the thumbnail's own corners.
         static let attachmentChip: CGFloat = 8
         static let dictationTranscript: CGFloat = 15
+        static let dictationTab: CGFloat = 7
         static let card: CGFloat = 10
         static let codeBlock: CGFloat = 14
         /// A window-to-be in the room preview, rounded like a real window rather than a row.
@@ -372,6 +377,7 @@ enum Theme {
         static let dictationOutlineWidth: CGFloat = 0.6
         static let dictationSpinnerDiameter: CGFloat = 14
         static let dictationSpinnerStroke: CGFloat = 2
+        static let dictationHistoryTimeWidth: CGFloat = 78
         static let dictationClockWidth: CGFloat = 32
         /// Read-only volume bar geometry used by the HUD.
         static let volumeTrackHeight: CGFloat = 6
@@ -475,6 +481,7 @@ enum Theme {
             ofSize: searchFieldSize, weight: .light)
         static let headerIconSize: CGFloat = 18
         static let headerIcon = Font.system(size: headerIconSize, weight: .medium)
+        static let dictationComparison = Font.system(size: 15)
         static let rowTitle = Font.body
         static let rowTrailing = Font.callout
         static let sectionHeader = Font.subheadline.weight(.medium)
@@ -584,6 +591,11 @@ enum Theme {
         static let sheen = ramp(dark: 0.04, light: 0.04)
         /// The Settings card: a faint surface whose border doubles as the row divider.
         static let cardFill = ramp(dark: 0.05, light: 0.04)
+        static let dictationTabTrack = adaptive(
+            dark: NSColor(srgbRed: 53 / 255, green: 53 / 255, blue: 55 / 255, alpha: 1),
+            light: NSColor(srgbRed: 228 / 255, green: 228 / 255, blue: 232 / 255, alpha: 1))
+        static let dictationTabSelection = adaptive(
+            dark: NSColor(srgbRed: 87 / 255, green: 87 / 255, blue: 90 / 255, alpha: 1), light: .white)
         static let leadCardFill = ramp(dark: 0.05, light: 0.02)
         /// Dark glass shows the wallpaper through a 5% tint, so lead cards sit on a near-solid base.
         static let leadCardBacking = adaptive(

@@ -15,6 +15,7 @@ final class DictationWritingCoordinator {
     private let aiSettings: AISettingsStore
     private let corrections: DictationCorrectionStore
     private let history: DictationHistoryStore
+    var historyEntries: [DictationHistoryEntry] { history.entries }
     private let hotKeys: HotKeyManager
     private let report: (String, DialogTone) -> Void
     private(set) var workingEntry: UUID?
@@ -256,44 +257,37 @@ final class DictationWritingCoordinator {
             paragraphs: paragraphs, keepsBreaks: keepsBreaks)
     }
 
-    /// `checked` is true only when Smart's rewrite passed the edit check and was used as is.
-    struct Preview: Equatable, Sendable {
-        var text: String
-        var checked = false
-    }
-
     func preview(
         _ text: String, transform: DictationTransform?, kind: DictationAppKind,
         format: DictationFormat
-    ) async throws -> Preview {
+    ) async throws -> String {
         let setting = settings.dictationCleanupMode
         let mode = format == .plain && setting != .off ? .basic : setting
         let paragraphs = format == .full ? settings.dictationParagraphs : .never
         let recognition = DictationRecognition(text: text)
-        if setting == .smart, format == .plain, selectedLocalModel == .hexV31 { return Preview(text: text) }
+        if setting == .smart, format == .plain, selectedLocalModel == .hexV31 { return text }
         let cleaned = await DictationLocalCleanup.clean(text, mode: mode)
         try Task.checkCancellation()
         guard mode == .smart || transform != nil else {
-            return Preview(text: await Self.arrange(
+            return await Self.arrange(
                 cleaned, recognition: recognition, mode: mode, kind: kind, format: format, paragraphs: paragraphs,
-                keepsBreaks: true))
+                keepsBreaks: true)
         }
         do {
             let result = try await preview(text, transform: transform)
-            if transform != nil { return Preview(text: result) }
-            if selectedLocalModel == .hexV31 { return Preview(text: result) }
+            if transform != nil || selectedLocalModel == .hexV31 { return result }
             let verdict = await Self.verdict(source: cleaned, edited: result)
             if verdict == .accepted {
-                return Preview(text: await Self.arrange(
+                return await Self.arrange(
                     result, recognition: recognition, mode: mode, kind: kind, format: format, paragraphs: paragraphs,
-                    keepsBreaks: false), checked: true)
+                    keepsBreaks: false)
             }
         } catch {
             guard transform == nil, !Task.isCancelled else { throw error }
         }
-        return Preview(text: await Self.arrange(
+        return await Self.arrange(
             DictationLocalCleanup.clean(text, mode: .advanced), recognition: recognition, mode: .advanced,
-            kind: kind, format: format, paragraphs: paragraphs, keepsBreaks: true))
+            kind: kind, format: format, paragraphs: paragraphs, keepsBreaks: true)
     }
 
     @concurrent private static func verdict(source: String, edited: String) async -> DictationEditCheck.Verdict {

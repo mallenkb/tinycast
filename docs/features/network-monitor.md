@@ -24,8 +24,8 @@ Click the speeds for **Activity** and **Usage**. The monitor starts off.
 - While Network Monitor is enabled, macOS `nettop` reports per-process transfers even with
   the panel closed. Keep the latest app speeds in memory so opening the panel shows them
   immediately after the first two samples. If the reader exits unexpectedly, clear the stale
-  speeds and restart it after five seconds. Calculate changes
-  for each process ID before adding traffic to the owning app. New processes start with a fresh
+  speeds and restart it after five seconds. Calculate changes for each process ID before
+  adding traffic to the owning app. New processes start with a fresh
   baseline. Group nested helpers under the outer app bundle. For executables outside a bundle,
   check the parent chain. Show the app's localized name and icon. If no app can be identified,
   group by process name. Separate apps with the same display name keep separate rows.
@@ -35,14 +35,15 @@ Click the speeds for **Activity** and **Usage**. The monitor starts off.
   Latency and jitter estimate TCP round-trip time and its variation across existing connections.
   No active probes run. Missing samples appear as a dash.
 - Keep an idle input pipe open for the lifetime of `nettop`. Inheriting a closed input can make
-  the helper spin between samples. Consume available output immediately and carry a partial row
-  into the next read. Waiting for a full buffer delays app updates on quiet connections.
+  the helper spin between samples. Give stdout a raw pseudo-terminal so the helper flushes
+  each line. A pipe can hold several seconds of output on quiet connections. Combine rows
+  that arrive in a burst and carry a partial row into the next read. Publish rates as soon
+  as the second sample arrives. Skip intervals between headers delivered together.
 - The monitor writes no per-process history, hostnames or IP addresses to disk.
-  While enabled and connected, it requests the public IP and country from ipinfo.io, even when
-  the panel is closed. If that fails, it requests just the IP from api64.ipify.org.
-  Keep the result in memory across panel openings. Refresh every 15 minutes, after long pauses
-  and when macOS reports a network configuration change. Failed requests retry after 30 seconds,
-  doubling the delay up to five minutes. Clear the address when the interface, Wi-Fi name or
-  local address changes, when the connection drops or when the monitor is disabled.
+  When enabled and connected, the monitor requests the public IP and country from Cloudflare
+  in the background. Cache a successful response in memory without polling. Clear it when
+  the interface, Wi-Fi name, local address, primary route or VPN tunnel addresses change,
+  when the connection drops or when the monitor is disabled. Retry failed requests after
+  five seconds, doubling the delay up to five minutes.
   The header shows the Wi-Fi name when macOS makes it available.
   Otherwise it uses the interface name without prompting for location access.

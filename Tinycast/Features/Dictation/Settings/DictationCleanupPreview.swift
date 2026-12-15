@@ -38,42 +38,47 @@ enum DictationPreviewApp: String, CaseIterable, Identifiable {
         case .notes: "com.apple.Notes"
         }
     }
-
-    var fallbackSymbol: String {
-        switch self {
-        case .slack: "number"
-        case .messages: "message.fill"
-        case .mail: "envelope.fill"
-        case .claude: "sparkles"
-        case .xcode: "hammer.fill"
-        case .notes: "note.text"
-        }
-    }
 }
 
-struct DictationPreviewAppIcon: View {
+private struct DictationPreviewAppIcon: View {
     let app: DictationPreviewApp
     @State private var image: NSImage?
-
-    private var path: String? {
-        NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier)?.path
-    }
 
     var body: some View {
         Group {
             if let image {
-                Image(nsImage: image).resizable()
+                Image(nsImage: image).renderingMode(.original).resizable()
             } else {
-                Image(systemName: app.fallbackSymbol)
-                    .resizable().scaledToFit().padding(Theme.Spacing.xxs)
-                    .foregroundStyle(.secondary)
+                switch app {
+                case .slack: Image("DictationSlack").resizable()
+                case .xcode: Image("DictationXcode").resizable()
+                case .claude:
+                    Image("DictationClaude").resizable()
+                        .clipShape(RoundedRectangle(cornerRadius: Theme.Spacing.xs))
+                        .padding(Theme.Spacing.xxs)
+                case .messages, .mail, .notes: Color.clear
+                }
             }
         }
         .frame(width: Theme.Size.settingsRowIcon, height: Theme.Size.settingsRowIcon)
         .accessibilityHidden(true)
-        .task(id: IconRequest(path ?? app.bundleIdentifier)) {
-            guard let path else { return }
-            image = await IconCache.loadAsync(forFile: path)
+        .task(id: IconRequest(app.bundleIdentifier)) {
+            guard let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: app.bundleIdentifier) else {
+                return
+            }
+            let icon = await IconCache.loadAsync(forFile: url.path)
+            guard !Task.isCancelled else { return }
+            image = icon
+        }
+    }
+}
+
+extension HexCleanupStyle {
+    var title: LocalizedStringKey {
+        switch self {
+        case .polished: "Polished"
+        case .casual: "Casual"
+        case .verbatim: "As spoken"
         }
     }
 }
@@ -81,18 +86,13 @@ struct DictationPreviewAppIcon: View {
 struct DictationCleanupLevelPicker: View {
     @Binding var mode: DictationCleanupMode
 
-    private static let levels: [DictationCleanupMode] = [.off, .basic, .advanced, .smart]
-
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
-            Picker("Cleanup", selection: $mode) {
-                ForEach(Self.levels, id: \.self) { level in
-                    Text(Self.title(level)).tag(level)
-                }
+        Picker(selection: $mode) {
+            ForEach(DictationCleanupMode.allCases, id: \.self) { level in
+                Text(Self.title(level)).tag(level)
             }
-            .pickerStyle(.segmented)
-            .labelsHidden()
-            Text(Self.summary(mode)).font(.caption).foregroundStyle(.secondary)
+        } label: {
+            SettingsSectionHeader(.dictationCleanup).fontWeight(.semibold)
         }
     }
 
@@ -104,32 +104,23 @@ struct DictationCleanupLevelPicker: View {
         case .smart: "Smart"
         }
     }
-
-    private static func summary(_ level: DictationCleanupMode) -> LocalizedStringKey {
-        switch level {
-        case .off: "Exactly what you said."
-        case .basic: "Removes fillers and formats numbers."
-        case .advanced: "Also applies corrections, lists and paragraphs."
-        case .smart: "Uses a cleanup model to edit the transcript."
-        }
-    }
 }
 
-/// What you said beside what gets pasted into the chosen app, using the live cleanup settings.
 struct DictationCleanupStage: View {
     @Binding var app: DictationPreviewApp
     @Environment(AppSettings.self) private var settings
     @Environment(DictationWritingCoordinator.self) private var writing
-    @State private var example = Example.update
+    @State private var example = Example.meeting
     @State private var custom = ""
-    @State private var showsEdits = true
-    @State private var preview: (input: Input, result: Result<DictationWritingCoordinator.Preview, Error>)?
+    @State private var showsEdits = false
+    @State private var preview: (input: Input, result: Result<String, Error>)?
 
     enum Example: CaseIterable {
-        case update, requirements, contact, booking, currency, date, time, paragraphs, custom
+        case meeting, update, requirements, contact, booking, currency, date, time, paragraphs, custom
 
         var title: LocalizedStringKey {
             switch self {
+            case .meeting: "Meeting"
             case .update: "Team update"
             case .requirements: "Requirements"
             case .contact: "Contact details"
@@ -144,6 +135,7 @@ struct DictationCleanupStage: View {
 
         var transcript: String {
             switch self {
+            case .meeting: "um let’s meet Friday sorry Monday at five pm"
             case .update:
                 "Um, hey team, quick update. The launch moved to Friday, no, Monday the fourteenth. So a few "
                     + "things before then, we need to fix the login bug, update the docs, and get sign off from "
@@ -174,6 +166,7 @@ struct DictationCleanupStage: View {
         let transcript: String
         let mode: DictationCleanupMode
         let engine: String?
+        let style: HexCleanupStyle?
         let kind: DictationAppKind
         let format: DictationFormat
         let paragraphs: DictationParagraphs
@@ -187,71 +180,90 @@ struct DictationCleanupStage: View {
         let smart = settings.dictationCleanupMode == .smart
         let input = Input(
             transcript: transcript, mode: settings.dictationCleanupMode,
-            engine: smart ? settings.dictationCleanupEngine : nil, kind: app.kind, format: format,
+            engine: smart ? settings.dictationCleanupEngine : nil,
+            style: smart && writing.selectedLocalModel == .hexV31 ? settings.dictationHexStyle : nil,
+            kind: app.kind, format: format,
             paragraphs: settings.dictationParagraphs,
             ready: !smart || writing.selectedLocalModel.map { writing.cleanup.isInstalled($0) } ?? true)
         let result = preview?.input == input ? preview?.result : nil
-        let output = (try? result?.get())?.text
-        let edits = output.map { DictationEditHighlights($0, said: transcript) }
-        HStack(alignment: .top, spacing: 0) {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xs) {
+        let output = try? result?.get()
+        let hasInput = !transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        let edits = showsEdits ? output.map { DictationEditHighlights($0, said: transcript) } : nil
+        VStack(alignment: .leading, spacing: Theme.Spacing.xl) {
+            HStack(spacing: Theme.Spacing.xs) {
                 ForEach(DictationPreviewApp.allCases) { candidate in
                     appTab(candidate)
                 }
             }
-            .fixedSize(horizontal: true, vertical: false)
-            .padding(.trailing, Theme.Spacing.xl)
-
-            VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                HStack(spacing: Theme.Spacing.md) {
-                    label("Pasted into \(app.name)")
-                    Spacer(minLength: 0)
+            Divider()
+                .padding(.horizontal, -(Theme.Spacing.lg + Theme.Spacing.dictationRowHorizontal))
+            HStack {
+                Menu {
                     Picker("Examples", selection: $example) {
                         ForEach(Example.allCases, id: \.self) { Text($0.title).tag($0) }
                     }
-                    .labelsHidden()
+                    .pickerStyle(.inline)
+                } label: {
+                    Label { Text(example.title) } icon: { Image(systemName: "waveform") }
+                        .labelStyle(.titleAndIcon)
+                }
+                .fixedSize()
+                .accessibilityLabel("Examples")
+                .accessibilityValue(Text(example.title))
+                Spacer()
+                Toggle("Show edits", isOn: $showsEdits)
+                    .toggleStyle(.checkbox)
                     .fixedSize()
-                }
-                pastedWindow(result: result, edits: edits)
-                if case .success(let value) = result, value.checked {
-                    let kept = DictationEditHighlights.kept(in: value.text)
-                    if !kept.isEmpty {
-                        Text("Smart's check passed. It kept \(kept.formatted(.list(type: .and))).")
-                            .font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-
-                VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-                    label("You said")
+                    .settingsEnabled(hasInput)
+            }
+            Divider()
+            HStack(alignment: .top, spacing: Theme.Spacing.dictationComparisonGap) {
+                VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                    Label("You said", systemImage: "mic")
+                        .font(.subheadline.weight(.medium))
+                        .foregroundStyle(.secondary)
                     if example == .custom {
-                        TextField("Type or paste what you'd say", text: $custom, axis: .vertical)
-                            .textFieldStyle(.roundedBorder)
-                            .lineLimit(1...4)
-                    }
-                    if example != .custom || showsEdits && edits != nil {
-                        Text(edits.map { showsEdits ? $0.said : AttributedString(transcript) } ?? AttributedString(transcript))
+                        TextField(
+                            "You said", text: $custom,
+                            prompt: Text("Type or paste what you'd say"), axis: .vertical
+                        )
+                        .labelsHidden()
+                        .textFieldStyle(.roundedBorder)
+                        .lineLimit(2...)
+                    } else {
+                        Text(edits?.said ?? AttributedString(transcript))
                             .foregroundStyle(.secondary)
                             .textSelection(.enabled)
                     }
-                    Toggle("Show edits", isOn: $showsEdits)
-                        .toggleStyle(.checkbox)
-                        .lineLimit(1)
-                        .fixedSize()
+                }
+                .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+                if hasInput {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+                        Label {
+                            Text("Final text").foregroundStyle(.secondary)
+                        } icon: {
+                            Image(systemName: "sparkles").foregroundStyle(Color.accentColor)
+                        }
+                        .font(.subheadline.weight(.medium))
+                        finalText(result: result, edits: edits)
+                    }
+                    .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
                 }
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, Theme.Spacing.xl)
-            .overlay(alignment: .leading) {
-                Rectangle().fill(Theme.Colors.cardStroke).frame(width: 1)
-                    .accessibilityHidden(true)
+            .overlay {
+                if hasInput {
+                    Rectangle().fill(Theme.Colors.cardStroke).frame(width: 1).accessibilityHidden(true)
+                }
             }
+            .labelStyle(.titleAndIcon)
+            .font(Theme.Typography.dictationComparison)
+            .lineLimit(nil)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(.vertical, Theme.Spacing.sm)
         }
-        .padding(.vertical, Theme.Spacing.sm)
+        .padding(.horizontal, Theme.Spacing.dictationRowHorizontal)
+        .padding(.bottom, Theme.Spacing.md)
         .task(id: input) { await update(input) }
-    }
-
-    private func label(_ text: LocalizedStringKey) -> some View {
-        Text(text).font(.caption.weight(.semibold)).foregroundStyle(.tertiary).textCase(.uppercase)
     }
 
     private func appTab(_ candidate: DictationPreviewApp) -> some View {
@@ -268,7 +280,7 @@ struct DictationCleanupStage: View {
             }
             .padding(.horizontal, Theme.Spacing.sm)
             .padding(.vertical, Theme.Spacing.xs)
-            .frame(maxWidth: .infinity, alignment: .leading)
+            .frame(maxWidth: .infinity)
             .background(selected ? Theme.Colors.controlSurface : Color.clear, in: shape)
             .foregroundStyle(selected ? .primary : .secondary)
             .contentShape(shape)
@@ -277,55 +289,22 @@ struct DictationCleanupStage: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
-    @ViewBuilder private func pastedWindow(
-        result: Result<DictationWritingCoordinator.Preview, Error>?, edits: DictationEditHighlights?
-    ) -> some View {
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
-        VStack(alignment: .leading, spacing: 0) {
-            HStack(spacing: Theme.Spacing.xs) {
-                DictationPreviewAppIcon(app: app)
-                Text(verbatim: app.name)
-            }
-            .font(.caption).foregroundStyle(.secondary)
-            .padding(.horizontal, Theme.Spacing.md).padding(.vertical, Theme.Spacing.sm)
-            Divider()
-            Group {
-                switch result {
-                case .success(let value):
-                    let text = edits.map { showsEdits ? $0.pasted : AttributedString(value.text) }
-                        ?? AttributedString(value.text)
-                    pastedText(text)
-                case .failure(let error):
-                    Text(error.localizedDescription).foregroundStyle(.red)
-                case nil:
-                    ProgressView().controlSize(.small).frame(maxWidth: .infinity, alignment: .leading)
-                }
-            }
-            .padding(Theme.Spacing.md)
-        }
-        .background(Theme.Colors.cardFill, in: shape)
-        .overlay(shape.strokeBorder(Theme.Colors.cardStroke))
-    }
-
-    @ViewBuilder private func pastedText(_ text: AttributedString) -> some View {
-        switch app.kind {
-        case .personal:
-            Text(text)
-                .foregroundStyle(.white)
-                .padding(.horizontal, Theme.Spacing.md).padding(.vertical, Theme.Spacing.sm)
-                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-                .frame(maxWidth: .infinity, alignment: .trailing)
+    @ViewBuilder private func finalText(result: Result<String, Error>?, edits: DictationEditHighlights?) -> some View {
+        switch result {
+        case .success(let value):
+            Text(edits?.pasted ?? AttributedString(value))
+                .fontWeight(.medium)
                 .textSelection(.enabled)
-        case .code, .prompt:
-            Text(text).font(.system(.callout, design: .monospaced)).textSelection(.enabled)
-        case .work, .email, .document:
-            Text(text).textSelection(.enabled)
+        case .failure(let error):
+            Text(error.localizedDescription).foregroundStyle(.red)
+        case nil:
+            ProgressView().controlSize(.small)
         }
     }
 
     private func update(_ input: Input) async {
         guard !input.transcript.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
-            preview = (input, .success(.init(text: "")))
+            preview = (input, .success(""))
             return
         }
         do {
@@ -360,21 +339,6 @@ struct DictationEditHighlights {
         self.pasted = Self.marked(pasted, words: pastedWords, kept: keptPasted) { run in
             run.backgroundColor = Theme.Colors.dictationEditAdded
         }
-    }
-
-    /// Names and values worth confirming: anything with a digit or @, or a capitalized word mid-sentence.
-    static func kept(in text: String) -> [String] {
-        var found: [String] = []
-        var sentenceStart = true
-        for match in text.matches(of: /\S+/) {
-            let word = String(match.output).trimmingCharacters(in: .punctuationCharacters.subtracting(["$", "@"]))
-            let notable = word.contains(where: \.isNumber) || word.contains("@")
-                || (!sentenceStart && word.first?.isUppercase == true && word != "I")
-            if notable, !word.isEmpty, !found.contains(word) { found.append(word) }
-            sentenceStart = match.output.last.map { ".!?:\n".contains($0) } ?? false
-            if found.count == 4 { break }
-        }
-        return found
     }
 
     private static func key(_ word: Substring) -> String {

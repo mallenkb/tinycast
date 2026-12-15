@@ -1,6 +1,7 @@
 import Foundation
+import Network
 
-struct PublicAddress: Decodable, Sendable {
+struct PublicAddress: Sendable {
     let ip: String
     let country: String?
 
@@ -18,15 +19,18 @@ struct PublicAddress: Decodable, Sendable {
         configuration.timeoutIntervalForRequest = 4
         let session = URLSession(configuration: configuration)
         defer { session.invalidateAndCancel() }
-        for endpoint in ["https://ipinfo.io/json", "https://api64.ipify.org?format=json"] {
-            try Task.checkCancellation()
-            guard let url = URL(string: endpoint),
-                let (data, response) = try? await session.data(from: url),
-                (response as? HTTPURLResponse)?.statusCode == 200,
-                let address = try? JSONDecoder().decode(Self.self, from: data), !address.ip.isEmpty
-            else { continue }
-            return address
+        guard let url = URL(string: "https://www.cloudflare.com/cdn-cgi/trace") else {
+            throw URLError(.badURL)
         }
-        throw URLError(.badServerResponse)
+        let (data, response) = try await session.data(from: url)
+        guard (response as? HTTPURLResponse)?.statusCode == 200 else { throw URLError(.badServerResponse) }
+        let lines = String(decoding: data, as: UTF8.self).split(whereSeparator: \.isNewline)
+        guard let value = lines.first(where: { $0.hasPrefix("ip=") }) else {
+            throw URLError(.cannotParseResponse)
+        }
+        let ip = String(value.dropFirst(3))
+        guard IPv4Address(ip) != nil || IPv6Address(ip) != nil else { throw URLError(.cannotParseResponse) }
+        let country = lines.first(where: { $0.hasPrefix("loc=") }).map { String($0.dropFirst(4)) }
+        return Self(ip: ip, country: country)
     }
 }

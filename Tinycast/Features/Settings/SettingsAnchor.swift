@@ -62,6 +62,9 @@ extension SettingsAnchor {
 
     static let dictationDictation = Self(tab: .dictation, title: "Dictation")
     static let dictationCommands = Self(tab: .dictation, title: "Commands")
+    static let dictationShortcuts = Self(tab: .dictation, title: "More shortcuts")
+    static let dictationSpeech = Self(tab: .dictation, title: "Speech")
+    static let dictationApps = Self(tab: .dictation, title: "Apps")
     static let dictationCleanup = Self(tab: .dictation, title: "Text cleanup")
     static let dictationTransforms = Self(tab: .dictation, title: "Transforms")
     static let dictationModel = Self(tab: .dictation, title: "Speech recognition")

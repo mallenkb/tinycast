@@ -15,7 +15,7 @@ final class MemoryReclaimer {
     private var trimming: Task<Void, Never>?
     private var lastReport: AppMemorySample?
     private var nextTrim = ContinuousClock.now
-    private var lastTrimFootprint: UInt64?
+    private var idleBaseline: UInt64?
     private var pressureReliefPending = false
 
     init(activity: @escaping () -> String?, releaseHiddenView: @escaping () -> Void, releaseCaches: @escaping () -> Void) {
@@ -71,19 +71,21 @@ final class MemoryReclaimer {
         let activity = activity()
         if sample.record(activity: activity, since: lastReport) { lastReport = sample }
         guard activity == nil, timer == nil, trimming == nil else { return }
+        // A large job can release its working memory after the first idle trim.
+        if let idleBaseline, sample.footprint < idleBaseline { self.idleBaseline = sample.footprint }
         guard pressureReliefPending || sample.isAboveIdleTarget else { return }
-        if let lastTrimFootprint, !pressureReliefPending, ContinuousClock.now < nextTrim,
-            sample.footprint < lastTrimFootprint + 10_000_000 { return }
+        if let idleBaseline, !pressureReliefPending, ContinuousClock.now < nextTrim,
+            sample.footprint < idleBaseline + 10_000_000 { return }
 
         let underPressure = pressureReliefPending
         pressureReliefPending = false
         nextTrim = .now.advanced(by: .seconds(600))
-        lastTrimFootprint = sample.footprint
+        idleBaseline = sample.footprint
         autoreleasepool { releaseCaches() }
         trimming = Task(priority: .utility) { [weak self] in
             let after = await Self.trimAllocator(for: sample, underPressure: underPressure)
             guard !Task.isCancelled else { return }
-            if let after { self?.lastTrimFootprint = after }
+            if let after { self?.idleBaseline = after }
             self?.trimming = nil
         }
     }
@@ -135,7 +137,7 @@ final class MemoryReclaimer {
         trimming?.cancel()
         trimming = nil
         lastReport = nil
-        lastTrimFootprint = nil
+        idleBaseline = nil
         nextTrim = .now
     }
 

@@ -513,12 +513,11 @@ existing text. This preserves the words and punctuation and keeps the work out o
 A transform shortcut processes the latest History entry and opens History for review; it never
 replaces arbitrary text in another app. Manual operations check cancellation, entry identity, and
 unchanged input before updating History. Restoring an original cancels a pending manual operation.
-The Text cleanup page opens with a four-step level picker (Off, Basic, Advanced, Smart) and one line
-describing the selected level. Below it, choose one of six apps on the left. The pasted preview appears
-in the selected app's style above "You said". It runs the real cleanup through
-`DictationWritingCoordinator.preview` with that kind's format, so every setting on the page changes it.
-Show edits strikes through the words cleanup dropped and highlights the words it added. When Smart's
-rewrite passes the edit check, a line lists the names and values it kept. The example menu offers a team
+The Cleanup tab keeps the preview open below the cleanup controls. Choose one of six apps
+across the top, then choose a sample or enter a transcript. The original appears on the left and the
+final text on the right. The preview runs `DictationWritingCoordinator.preview` with the app's
+format. Turn on Show edits to strike through removed words and highlight additions.
+The example menu offers a team
 update, requirements, contact details, a correction, or your own text. Smart waits briefly for typing
 to pause. The transform editor has its own sample preview.
 
@@ -527,17 +526,25 @@ requirements as placeholders. It generates a prompt instead of executing the dic
 
 ## Settings organization
 
-The main Dictation page groups the Dictation History and Dictation Settings commands with Enable
-Dictation. Recording groups Push to talk, both Hands-free shortcuts, Paste last transcript, Undo
-last dictation, the microphone, Indicator & feedback, and Speech & cleanup. Speech & cleanup shows
-the recognizer and cleanup level. Change opens a searchable five-model picker with download status
-and access to the full model catalog. Smart reveals the cleanup model. Expand Preview to compare a
-sample or try a transcript. Formatting and Preview share the same app selection. Expand App
-overrides to set cleanup or a transform for an individual app. Writing groups After dictation,
-Dictionary, and history retention. The Indicator & feedback row previews the current style
-alongside the preview on its detail page.
-Settings search opens the detail
-page containing its target. The window Back and Forward buttons include these detail pages
+The Dictation overview shows Push to talk and Hands-free under Recording. More shortcuts
+opens Paste last transcript, Undo last dictation and the launcher commands. Voice & text
+shows the speech model, microphone, cleanup mode, indicator style, dictionary size and
+default transform. Indicator & feedback shows the listening indicator beside the style name.
+Dictation History opens the retention setting and saved transcripts.
+Settings groups transcripts by day, four per page. Search by text, date or app, or filter
+by app. Long transcripts expand in place. Before cleanup shows the original when available.
+
+Indicator & feedback places Live transcript preview and Two-line live preview directly above
+the indicator preview. Speech & cleanup has three tabs. Speech groups the microphone and
+language settings with the recognizer. Change opens a searchable five-model picker with download
+status and access to the full model catalog. Cleanup shows an English example and accepts
+a custom transcript. Smart shows the cleanup model below Text cleanup.
+Change opens a searchable list of local models and Apple Intelligence. The paragraph
+setting sits above the preview. Hex also shows the active-window toggle there.
+Apps groups formatting and app overrides.
+The app selection is shared with the custom preview.
+
+Settings search opens the page or tab containing its target. The window Back and Forward buttons include these detail pages
 in their history, including the transform editor, and restore the page visited before switching
 settings panes. Back from the editor returns to After dictation. The title-bar header
 uses native macOS path breadcrumbs beside Back and Forward, with space between the controls.
@@ -564,4 +571,4 @@ Speech recognition manages the speech model. Sounds are under Indicator & feedba
 
 The cleanup model download shows transferred bytes and percentage in a linear progress bar. At 100%,
 Finishing download remains visible while the model checksum is verified. Cancel stays available.
-The Smart cleanup preview shows the selected engine beside its result.
+The Smart cleanup controls show the selected engine above the preview.

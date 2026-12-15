@@ -129,8 +129,10 @@ Book. Don't reintroduce such a heuristic.
 refreshes collapse into a single trailing scan.
 
 The scan copies application metadata directly from the bundle URL without registering each app as
-a `Bundle`. Each app's temporary property lists are drained before scanning the next one; only the
-fields used by launcher results and the localized-name cache remain in memory.
+a `Bundle`. Each app's temporary property lists are drained before scanning the next one. The index
+rebuilds launch URLs from their logical paths to preserve symlinks and release the file metadata
+cached during enumeration. The scanned entries use a slice of the search results array. App pickers
+share that array unless search includes secondary installations.
 
 ## Search fields
 
@@ -472,9 +474,9 @@ only in the loctable.
 
 A loctable read costs ~0.2 ms per bundle and the scan reruns on every launcher open, so
 `BundleNameCache` memoizes the names per bundle path and re-reads only when the bundle's modification
-date moves. Each pass is seeded from the last and keeps only what it looked at, so uninstalled apps
-fall out instead of accumulating; a changed system language drops the whole table, because the names
-in it are in the old one. `SettingsPaneScanner` runs the same `BundleLocalization` walk for the
+date moves. Each scan reuses matching entries and releases the previous table when it finishes.
+Uninstalled apps drop out, and a system language change invalidates all cached names.
+`SettingsPaneScanner` runs the same `BundleLocalization` walk for the
 `.appex` panes, and retires its cache when either the extensions folder or the language list moves.
 Headphones and Battery are named junk or nothing in every table, so their `nameOverrides` entry
 replaces the walk.

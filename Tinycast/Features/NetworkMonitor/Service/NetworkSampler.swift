@@ -6,6 +6,8 @@ struct NetworkSampler {
     private static let patterns = ["State:/Network/Global/IPv[46]", "State:/Network/Interface/.*/IPv[46]"]
     private var store: SCDynamicStore?
     private var link: (name: String, address: String)?
+    private var routes: [String: [String]] = [:]
+    private var needsLinkRefresh = true
     private var previousInterfaces: Set<String> = []
     private var buffer = Data()
     private var wirelessName: String?
@@ -60,23 +62,17 @@ struct NetworkSampler {
             return nil
         }
         guard let counters = buffer.withUnsafeBytes({ Self.counters(in: $0, size: size) }) else { return nil }
-        let changed =
-            store.flatMap { SCDynamicStoreCopyNotifiedKeys($0) }.map { CFArrayGetCount($0) != 0 }
-        if (changed ?? true) || !previousInterfaces.isSuperset(of: counters.keys)
+        let changed = store.flatMap { SCDynamicStoreCopyNotifiedKeys($0) }.map { CFArrayGetCount($0) != 0 }
+        if needsLinkRefresh || (changed ?? true) || !previousInterfaces.isSuperset(of: counters.keys)
             || previousInterfaces.count != counters.count
         {
-            link = Self.activeLink(in: counters)
-            previousInterfaces = Set(counters.keys)
-            wirelessName = nil
-            if let name = link?.name, Self.wireless.contains(name) {
-                wirelessName = CWWiFiClient.shared().interface(withName: name)?.ssid()
-            }
+            refreshLink(in: counters)
         }
         return NetworkSnapshot(
             time: ProcessInfo.processInfo.systemUptime, interfaces: counters, name: link?.name,
             address: link?.address, displayName: link.map { Self.names[$0.name] ?? $0.name },
             isWireless: link.map { Self.wireless.contains($0.name) } ?? false, wirelessName: wirelessName,
-            configurationChanged: changed == true)
+            routes: routes)
     }
 
     private static func counters(in data: UnsafeRawBufferPointer, size: Int) -> [String: NetworkTraffic]? {
@@ -113,12 +109,37 @@ struct NetworkSampler {
         return counters
     }
 
+    private mutating func refreshLink(in counters: [String: NetworkTraffic]) {
+        guard let values = SCDynamicStoreCopyMultiple(nil, nil, Self.patterns as CFArray) as? [String: [String: Any]]
+        else {
+            needsLinkRefresh = true
+            return
+        }
+        needsLinkRefresh = false
+        routes = Self.routes(in: values)
+        link = Self.activeLink(in: counters, values: values)
+        previousInterfaces = Set(counters.keys)
+        wirelessName = nil
+        if let name = link?.name, Self.wireless.contains(name) {
+            wirelessName = CWWiFiClient.shared().interface(withName: name)?.ssid()
+        }
+    }
+
+    private static func routes(in values: [String: [String: Any]]) -> [String: [String]] {
+        var routes: [String: [String]] = [:]
+        for (key, value) in values {
+            if key.hasPrefix("State:/Network/Global/") {
+                routes[key] = ["PrimaryInterface", "PrimaryService", "Router"].compactMap { value[$0] as? String }
+            } else if key.hasPrefix("State:/Network/Interface/utun") {
+                routes[key] = (value["Addresses"] as? [String] ?? []).sorted()
+            }
+        }
+        return routes
+    }
+
     private static func activeLink(
-        in interfaces: [String: NetworkTraffic]
+        in interfaces: [String: NetworkTraffic], values: [String: [String: Any]]
     ) -> (name: String, address: String)? {
-        guard
-            let values = SCDynamicStoreCopyMultiple(nil, nil, patterns as CFArray) as? [String: [String: Any]]
-        else { return nil }
         for version in ["IPv4", "IPv6"] {
             let primary = values["State:/Network/Global/\(version)"]?["PrimaryInterface"] as? String
             let candidates = interfaces.keys.sorted { $1 != primary && ($0 == primary || $0 < $1) }

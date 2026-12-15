@@ -7,7 +7,7 @@ enum NetworkProcessReader {
         private var owners: [Int32: NetworkProcesses.Owner] = [:]
         private var buffer = [UInt8](repeating: 0, count: Int(MAXPATHLEN) * 4)
 
-        func beginSample() {
+        func beginBatch() {
             owners.removeAll(keepingCapacity: true)
         }
 
@@ -53,98 +53,72 @@ enum NetworkProcessReader {
     }
 
     @concurrent static func monitor(_ update: @MainActor @Sendable (NetworkProcesses) -> Void) async throws {
+        try Task.checkCancellation()
+        // A pipe on stdout makes nettop hold several seconds of samples before flushing.
+        var parentEnd: Int32 = -1
+        var childEnd: Int32 = -1
+        var settings = termios()
+        cfmakeraw(&settings)
+        guard openpty(&parentEnd, &childEnd, nil, &settings, nil) == 0 else {
+            throw POSIXError(POSIXErrorCode(rawValue: errno) ?? .EIO)
+        }
+        let reader = FileHandle(fileDescriptor: parentEnd, closeOnDealloc: true)
+        let output = FileHandle(fileDescriptor: childEnd, closeOnDealloc: true)
         // nettop spins on EOF when the app inherits a closed standard input.
         let input = Pipe()
-        let pipe = Pipe()
         let process = Process()
         process.executableURL = URL(filePath: "/usr/bin/nettop")
         process.arguments = ["-n", "-x", "-L", "0", "-J", "bytes_in,bytes_out,rtt_avg,rtt_var"]
         process.standardInput = input
-        process.standardOutput = pipe
+        process.standardOutput = output
         process.standardError = FileHandle.nullDevice
-        try Task.checkCancellation()
-        try process.run()
-        let reader = pipe.fileHandleForReading
-        let (chunks, writer) = AsyncStream<Data>.makeStream()
-        reader.readabilityHandler = { handle in
-            let chunk = handle.availableData
-            guard !chunk.isEmpty else {
-                writer.finish()
-                return
-            }
-            writer.yield(chunk)
-        }
-        defer {
-            reader.readabilityHandler = nil
-            if process.isRunning { process.terminate() }
-            try? input.fileHandleForWriting.close()
-        }
+        let exit = try process.runObservingExit()
+        try? output.close()
 
-        var decoder = Decoder()
-        for await chunk in chunks {
-            try Task.checkCancellation()
-            if let result = decoder.consume(chunk) {
+        let (chunks, writer) = AsyncStream<(Data, TimeInterval)>.makeStream()
+        reader.readabilityHandler = { handle in
+            let time = ProcessInfo.processInfo.systemUptime
+            let chunk = readBatch(from: handle.fileDescriptor)
+            if chunk.isEmpty {
+                writer.finish()
+            } else {
+                writer.yield((chunk, time))
+            }
+        }
+        let resolver = AppResolver()
+        var stream = NetworkProcessStream()
+        for await (chunk, time) in chunks {
+            guard !Task.isCancelled else { break }
+            resolver.beginBatch()
+            if let result = stream.consume(chunk, at: time, owner: resolver.owner) {
                 await update(result)
+            }
+        }
+        reader.readabilityHandler = nil
+        if process.isRunning { process.terminate() }
+        try? input.fileHandleForWriting.close()
+        await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .utility).async {
+                exit.wait()
+                continuation.resume()
             }
         }
     }
 
-    private struct Decoder {
-        private let resolver = AppResolver()
-        private var pending = Data()
-        private var sample = NetworkProcessSample()
-        private var last: TimeInterval?
-        private var publishedCount = 0
-        private var interval: TimeInterval = 0
-        private var hasRates = false
-        private var previous: NetworkProcessSample?
-
-        mutating func consume(_ chunk: Data) -> NetworkProcesses? {
-            pending.append(chunk)
-            let newline = UInt8(ascii: "\n")
-            guard let end = pending.lastIndex(of: newline) else { return nil }
-            let count = pending.distance(from: pending.startIndex, to: end) + 1
-            var result: NetworkProcesses?
-            pending.withUnsafeBytes { raw in
-                let bytes = raw.bindMemory(to: UInt8.self)
-                var start = 0
-                for index in 0..<count where bytes[index] == newline {
-                    let line = bytes[start..<index]
-                    start = index + 1
-                    if line.starts(with: ",bytes_in,".utf8) {
-                        let now = ProcessInfo.processInfo.systemUptime
-                        if let last {
-                            // Buffered headers can arrive together. Never divide by their delivery gap.
-                            if let previous, interval >= 0.5 {
-                                hasRates = true
-                                result = sample.result(since: previous, seconds: interval, owner: resolver.owner)
-                            }
-                            if previous == nil, sample.processCount > publishedCount {
-                                result = sample.result(owner: resolver.owner)
-                            }
-                            interval = now - last
-                            publishedCount = 0
-                            previous = sample
-                        }
-                        resolver.beginSample()
-                        last = now
-                        sample = NetworkProcessSample()
-                    } else if last != nil {
-                        sample.append(line)
-                    }
-                }
-            }
-            if count == pending.count {
-                pending.removeAll(keepingCapacity: true)
-            } else {
-                pending.removeFirst(count)
-            }
-            guard !hasRates, sample.processCount > publishedCount else { return result }
-            publishedCount = sample.processCount
-            guard let previous else { return sample.result(owner: resolver.owner) }
-            guard interval >= 0.5 else { return result }
-            let batch = sample.result(since: previous, seconds: interval, owner: resolver.owner)
-            return batch.entries.isEmpty ? result : batch
-        }
+    // Coalesce a burst of line-buffered rows before ranking apps and waking the main actor.
+    private static func readBatch(from descriptor: Int32) -> Data {
+        let quietMilliseconds: Int32 = 3
+        var data = Data()
+        var buffer = [UInt8](repeating: 0, count: 8192)
+        var request = pollfd(fd: descriptor, events: Int16(POLLIN), revents: 0)
+        repeat {
+            var count: Int
+            repeat {
+                count = read(descriptor, &buffer, buffer.count)
+            } while count < 0 && errno == EINTR
+            guard count > 0 else { break }
+            data.append(buffer, count: count)
+        } while poll(&request, 1, quietMilliseconds) > 0 && request.revents & Int16(POLLIN) != 0
+        return data
     }
 }

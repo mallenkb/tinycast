@@ -22,16 +22,40 @@ struct DictationSettingsView: View {
     @State private var pendingSpeechModel: DictationModel?
     @State private var dictionaryWord = ""
     @State private var dictionaryMisspelling = ""
+
     var body: some View {
+        VStack(spacing: 0) {
+            if page == .speech || page == .cleanup || page == .apps {
+                speechTabs
+                    .padding(.horizontal, Theme.Spacing.xxxl)
+                    .padding(.top, Theme.Spacing.xxl)
+            }
+            settingsForm
+                .padding(.horizontal, Theme.Spacing.md)
+        }
+        .frame(maxWidth: Theme.Size.settingsPageWidth)
+        .frame(maxWidth: .infinity)
+    }
+
+    private var settingsForm: some View {
         Form {
             switch page {
             case .home:
                 featureSection
                 recordingSection
-                DictationSettingsOverview(open: openPage)
-            case .cleanup:
-                speechRecognitionSection
-                DictationWritingSettingsView(page: .cleanup)
+                DictationSettingsOverview(microphone: microphoneName, open: openPage)
+            case .shortcuts:
+                Section {
+                    ForEach(CommandCatalog.entries(ownedBy: .dictation)) { entry in
+                        FeatureCommandRow(entry: entry)
+                    }
+                } header: {
+                    SettingsSectionHeader(.dictationShortcuts)
+                }
+            case .history: historySection
+            case .speech, .cleanup, .apps:
+                if page == .speech { speechRecognitionSection }
+                DictationWritingSettingsView(page: page)
             case .transforms: DictationWritingSettingsView(page: .transforms)
             case .dictionary: dictionarySection
             case .appearance: appearanceSection
@@ -42,8 +66,6 @@ struct DictationSettingsView: View {
         }
         .formStyle(.grouped)
         .id(navigation.detail)
-        .frame(maxWidth: Theme.Size.settingsPageWidth)
-        .frame(maxWidth: .infinity)
         .settingsScrollTarget(.dictation)
         .onAppear {
             microphoneAccess = Permissions.microphoneAccess()
@@ -61,7 +83,7 @@ struct DictationSettingsView: View {
             }
         }
         .task(id: page) {
-            if page == .models || page == .cleanup { coordinator.models.refreshInstalledModels() }
+            if page == .models || page == .speech { coordinator.models.refreshInstalledModels() }
         }
     }
 
@@ -76,6 +98,7 @@ struct DictationSettingsView: View {
                     .labelsHidden()
                     .toggleStyle(.switch)
             }
+            .dictationRowInsets()
             if coordinator.isSettingUpModels {
                 if coordinator.models.downloading != nil {
                     DownloadProgressView(models: coordinator.models)
@@ -120,31 +143,72 @@ struct DictationSettingsView: View {
                     }
                 }
             }
-            ForEach(CommandCatalog.entries(ownedBy: .dictation)) { entry in
-                FeatureCommandRow(entry: entry)
-            }
         }
         .settingsAnchor(.dictationDictation)
+    }
 
+    private var microphoneName: String {
+        if microphones.isEmpty && settings.dictationEnabled { return String(localized: "No microphone available") }
+        return microphones.first { $0.uniqueID == settings.dictationMicrophone }?.localizedName
+            ?? String(localized: "System default")
     }
 
     private var recordingSection: some View {
         Section {
             if settings.dictationEnabled { recordingControls }
-            DictationSettingsLink(page: .appearance, open: openPage) {
-                DictationIndicatorPreviews(style: settings.dictationIndicatorStyle)
-                    .accessibilityHidden(true)
-            }
-            .accessibilityValue(Text(settings.dictationIndicatorStyle.shape.title))
-            DictationSettingsLink(page: .cleanup, open: openPage) {
-                Text(settings.dictationUsesApple
-                    ? String(localized: "Apple Dictation")
-                    : settings.dictationModel.title)
-                    .foregroundStyle(.secondary)
-            }
+            DictationSettingsLink(page: .shortcuts, open: openPage) { EmptyView() }
         } header: {
             SettingsSectionHeader(anchor: .dictationCommands) { Text("Recording") }
         }
+    }
+
+    private var speechTabs: some View {
+        HStack(spacing: Theme.Spacing.dictationTabInset) {
+            speechTab(.speech, title: "Speech", symbol: "mic")
+            speechTab(.cleanup, title: "Cleanup", symbol: "sparkles")
+            speechTab(.apps, title: "Apps", symbol: "square.grid.2x2")
+        }
+        .padding(Theme.Spacing.dictationTabInset)
+        .background(Theme.Colors.dictationTabTrack, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Speech & cleanup")
+    }
+
+    private func speechTab(_ destination: DictationSettingsPage, title: LocalizedStringKey, symbol: String) -> some View {
+        let selected = page == destination
+        return Button {
+            if !selected { openPage(destination) }
+        } label: {
+            HStack(spacing: Theme.Spacing.sm) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title)
+            }
+            .font(.body.weight(.medium))
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .frame(minWidth: 0, maxWidth: .infinity)
+            .padding(.vertical, Theme.Spacing.dictationTabVertical)
+            .background(
+                selected ? Theme.Colors.dictationTabSelection : Color.clear,
+                in: RoundedRectangle(cornerRadius: Theme.Radius.dictationTab))
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    @ViewBuilder private var historySection: some View {
+        @Bindable var settings = settings
+        Section {
+            Picker(selection: $settings.dictationHistoryRetention) {
+                ForEach(ClipboardRetention.allCases) { retention in
+                    Text(retention.title).tag(retention)
+                }
+            } label: {
+                SettingsRowTitle(.dictationHistory, "Keep history for")
+            }
+        }
+        .settingsAnchor(.dictationHistory)
+        DictationHistoryList(entries: writing.historyEntries)
     }
 
     private func openPage(_ page: DictationSettingsPage) {
@@ -153,80 +217,29 @@ struct DictationSettingsView: View {
 
     @ViewBuilder private var recordingControls: some View {
         let issue = coordinator.holdShortcutIssue
-        let holdHint =
-            issue
-            ?? String(
-                localized: "Hold a key combination or a single modifier, then release it to transcribe.")
         HStack {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 SettingsRowTitle(.dictationCommands, "Push to talk")
-                Text(holdHint)
-                    .font(.caption)
-                    .foregroundStyle(issue == nil ? Color.secondary : Color.orange)
+                if let issue { Text(issue).font(.caption).foregroundStyle(.orange) }
             }
             Spacer()
             ShortcutRecorder(action: .dictationHold)
         }
+        .dictationRowInsets()
         HStack {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                SettingsRowTitle(.dictationCommands, "Hands-free")
-                Text("Use either shortcut to start or finish.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
+            SettingsRowTitle(.dictationCommands, "Hands-free")
             Spacer()
-            VStack(alignment: .trailing, spacing: Theme.Spacing.sm) {
-                HStack(spacing: Theme.Spacing.sm) {
-                    Text("Custom shortcut").font(.caption).foregroundStyle(.secondary)
-                    ShortcutRecorder(action: .dictationToggle)
-                }
-                .padding(.top, Theme.Spacing.xs)
-                if let key = hotKeys.binding(for: .dictationHold)?.holdKey {
-                    HStack(spacing: Theme.Spacing.sm) {
-                        Text("Double tap").foregroundStyle(.secondary)
-                        KeyCapChip.Label(
-                            text: key.modifier?.glyph ?? "Fn",
-                            prefix: key.singleBinding.recorderPrefix
-                        )
-                        .font(Theme.Typography.keyCap)
-                        .foregroundStyle(.secondary)
-                        .padding(.horizontal, Theme.Spacing.xs)
-                        .frame(
-                            minWidth: Theme.Size.recorderKeyCap,
-                            minHeight: Theme.Size.recorderKeyCap
-                        )
-                        .background(
-                            RoundedRectangle(cornerRadius: Theme.Radius.recorderKeyCap)
-                                .fill(Color.primary.opacity(0.08)))
-                    }
-                    .frame(width: Theme.Size.shortcutRecorder, height: 24)
-                    .background(
-                        RoundedRectangle(cornerRadius: Theme.Radius.menu)
-                            .fill(Theme.Colors.cardFill)
-                    )
-                }
+            if let key = hotKeys.binding(for: .dictationHold)?.holdKey {
+                Text("Double tap").font(.caption).foregroundStyle(.secondary)
+                KeyCapChip.Label(text: key.modifier?.glyph ?? "Fn", prefix: key.singleBinding.recorderPrefix)
+                    .font(Theme.Typography.keyCap)
             }
+            ShortcutRecorder(action: .dictationToggle)
         }
-        HStack {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                SettingsRowTitle(.dictationCommands, "Paste last transcript")
-                Text("Pastes your latest dictation again where you're typing.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            ShortcutRecorder(action: .command(.pasteLastDictation))
-        }
-        HStack {
-            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                SettingsRowTitle(.dictationCommands, "Undo last dictation")
-                Text("Removes the last dictation if nothing was typed after it.")
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
-            }
-            Spacer()
-            ShortcutRecorder(action: .command(.undoDictation))
-        }
+        .dictationRowInsets()
+    }
+
+    private var microphonePicker: some View {
         Picker(selection: microphoneBinding) {
             Text(microphones.isEmpty ? "No microphone available" : "System default")
                 .tag("")
@@ -235,7 +248,7 @@ struct DictationSettingsView: View {
                 Text(microphone.localizedName).tag(microphone.uniqueID)
             }
         } label: {
-            SettingsRowTitle(.dictationOutput, "Microphone")
+            SettingsRowTitle(.dictationSpeech, "Microphone")
         }
     }
 
@@ -256,9 +269,11 @@ struct DictationSettingsView: View {
                     speechModelPicker
                 }
             }
-            languagePicker
+            .dictationRowInsets()
+            languagePicker.dictationRowInsets()
+            microphonePicker.dictationRowInsets()
         } header: {
-            Text("Speech recognition")
+            SettingsSectionHeader(anchor: .dictationSpeech) { Text("Speech recognition") }
         }
     }
 
@@ -266,39 +281,28 @@ struct DictationSettingsView: View {
         let models = Self.quickSpeechModels.filter {
             speechModelQuery.isEmpty || $0.title.localizedStandardContains(speechModelQuery)
         }
-        return VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            Text("Speech recognition").font(.headline)
-            TextField("Find a model", text: $speechModelQuery)
+        return DictationModelSheet(
+            title: "Speech recognition", query: $speechModelQuery, isPresented: $showsSpeechModels
+        ) {
             if models.isEmpty {
                 Text("No results").foregroundStyle(.secondary)
-            } else {
-                ScrollView {
-                    VStack(spacing: Theme.Spacing.sm) {
-                        ForEach(models, id: \.self) { model in
-                            speechModelChoice(model)
-                            if model != models.last { Divider() }
-                        }
-                    }
-                }
             }
-            HStack {
-                Button("All models…") {
-                    showsSpeechModels = false
-                    openPage(.models)
-                }
-                Spacer()
-                Button("Done") { showsSpeechModels = false }.keyboardShortcut(.defaultAction)
+            ForEach(models, id: \.self) { model in
+                speechModelChoice(model)
+                if model != models.last { Divider() }
+            }
+        } actions: {
+            Button("All models…") {
+                showsSpeechModels = false
+                openPage(.models)
             }
         }
-        .padding(Theme.Spacing.xl)
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 340, idealHeight: 390)
-        .onExitCommand { showsSpeechModels = false }
     }
 
     private func speechModelLabel(_ model: DictationModel) -> some View {
         VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
             Text(verbatim: model.title)
-            Text(verbatim: model.summary).font(.caption).foregroundStyle(.secondary)
+            Text(verbatim: model.summary).font(.subheadline).foregroundStyle(.secondary)
         }
     }
 
@@ -555,7 +559,7 @@ struct DictationSettingsView: View {
             }
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                 Text(verbatim: model.title).lineLimit(1)
-                Text(verbatim: model.summary).font(.caption).foregroundStyle(.secondary)
+                Text(verbatim: model.summary).font(.subheadline).foregroundStyle(.secondary)
                     .help(languageNames(for: model))
                 if model == DictationModel.Family.parakeet.defaultModel {
                     modelBadge("Recommended")
@@ -774,22 +778,27 @@ struct DictationSettingsView: View {
                 Button("Restore Defaults") { settings.dictationIndicatorPositions = [:] }
                     .disabled(settings.dictationIndicatorPositions.isEmpty)
             }
-            SettingsRow(title: String(localized: "Preview")) {
-                DictationIndicatorPreviews(
-                    style: settings.dictationIndicatorStyle,
-                    showsTranscript: settings.dictationLivePreview,
-                    twoLines: settings.dictationTwoLinePreview,
-                    animatesTranscript: settings.dictationAnimateTranscript)
-            }
+            let supportsPreview = usesModel?.supportsLivePreview ?? true
             settingToggle(
                 anchor: .dictationOutput, title: "Live transcript preview",
                 subtitle: "Show recent words above the indicator while recording.",
                 isOn: $settings.dictationLivePreview)
+            .settingsEnabled(supportsPreview)
             settingToggle(
                 anchor: .dictationOutput, title: "Two-line live preview",
                 subtitle: "Wrap the live transcript across two lines.",
                 isOn: $settings.dictationTwoLinePreview)
-            .settingsEnabled(settings.dictationLivePreview)
+            .settingsEnabled(supportsPreview && settings.dictationLivePreview)
+            if !supportsPreview {
+                Text("Live preview is not available for this model.").font(.caption).foregroundStyle(.secondary)
+            }
+            SettingsRow(title: String(localized: "Preview")) {
+                DictationIndicatorPreviews(
+                    style: settings.dictationIndicatorStyle,
+                    showsTranscript: supportsPreview && settings.dictationLivePreview,
+                    twoLines: settings.dictationTwoLinePreview,
+                    animatesTranscript: settings.dictationAnimateTranscript)
+            }
             settingToggle(
                 anchor: .dictationOutput, title: "Show idle indicator",
                 subtitle: "Keep a small bar visible when dictation is ready.",
@@ -969,6 +978,17 @@ struct DictationSettingsView: View {
 
 }
 
+struct DictationListeningPreview: View {
+    @Environment(AppSettings.self) private var settings
+    let style: DictationIndicatorStyle
+
+    var body: some View {
+        DictationIndicatorView(
+            style: style, phase: .listening, hidesStatusText: settings.dictationHideIndicatorText,
+            levels: [0.05, 0.25, 0.55, 0.75, 0.45, 0.25, 0.05])
+    }
+}
+
 struct DictationIndicatorPreviews: View {
     @Environment(AppSettings.self) private var settings
     let style: DictationIndicatorStyle
@@ -998,21 +1018,16 @@ struct DictationIndicatorPreviews: View {
                         maximumWidth: Theme.Size.dictationSettingsPreviewWidth)
                         .id(twoLines)
                 }
-                preview(.listening)
+                DictationListeningPreview(style: style)
             }
             ZStack {
                 if style.showsProcessingText(hidesStatusText: settings.dictationHideIndicatorText) {
                     DictationProcessingWidth(style: style)
                 }
-                preview(transcribing)
+                DictationIndicatorView(
+                    style: style, phase: transcribing, hidesStatusText: settings.dictationHideIndicatorText,
+                    cyclesWords: appearsActive && scrolledIntoView)
             }
         }
-    }
-
-    private func preview(_ phase: DictationIndicatorView.Phase) -> some View {
-        DictationIndicatorView(
-            style: style, phase: phase, hidesStatusText: settings.dictationHideIndicatorText,
-            levels: [0.05, 0.25, 0.55, 0.75, 0.45, 0.25, 0.05],
-            cyclesWords: appearsActive && scrolledIntoView)
     }
 }

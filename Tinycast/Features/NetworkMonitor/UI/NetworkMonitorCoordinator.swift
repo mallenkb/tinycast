@@ -98,29 +98,23 @@ final class NetworkMonitorCoordinator {
 
     private func updateAddress(for snapshot: NetworkSnapshot) {
         if connection?.name != snapshot.name || connection?.address != snapshot.address
-            || connection?.wirelessName != snapshot.wirelessName
+            || connection?.wirelessName != snapshot.wirelessName || connection?.routes != snapshot.routes
         {
             clearAddress()
         }
-        guard snapshot.address != nil else { return }
-        if snapshot.configurationChanged || now.timeIntervalSince(lastSampleDate) > 60 {
-            lookup?.cancel()
-            lookup = nil
-        }
-        guard lookup == nil else { return }
+        guard snapshot.address != nil, publicAddress == nil, lookup == nil else { return }
         lookup = Task { [weak self] in
-            var retry = 30
+            var retry = 5
             while !Task.isCancelled {
                 let address = try? await PublicAddress.lookup()
                 guard !Task.isCancelled else { return }
                 if let address {
                     self?.publicAddress = address
-                    retry = 30
-                    try? await Task.sleep(for: .seconds(900))
-                } else {
-                    try? await Task.sleep(for: .seconds(retry))
-                    retry = min(300, retry * 2)
+                    self?.lookup = nil
+                    return
                 }
+                try? await Task.sleep(for: .seconds(retry))
+                retry = min(300, retry * 2)
             }
         }
     }

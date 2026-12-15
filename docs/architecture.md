@@ -146,7 +146,9 @@ Above 60 MB combined, the idle pass releases decoded icons, thumbnails, extensio
 link banners. It rechecks the main footprint and asks the allocator for the remaining excess.
 Helpers follow their feature's own release policy. Cache generations keep earlier decodes from
 refilling a purged cache. Further trims wait ten minutes unless the main process grows by at least
-10 MB after cleanup or macOS signals memory pressure. A warning or critical pressure event allows
+10 MB above its lowest idle footprint since cleanup or macOS signals memory pressure.
+This accounts for a job that releases its working memory after the first cleanup.
+A warning or critical pressure event allows
 a full idle trim, including below 60 MB.
 
 Between events, a utility task checks again after ten minutes, or one minute when the combined

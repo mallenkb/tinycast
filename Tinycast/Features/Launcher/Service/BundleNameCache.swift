@@ -8,31 +8,30 @@ struct BundleNameCache: Sendable {
         let names: [String]
     }
 
-    private let languages: [String]
-    private let previous: [String: Entry]
-    private var current: [String: Entry] = [:]
+    private var languages: [String] = []
+    private var entries: [String: Entry] = [:]
 
-    init() {
-        languages = []
-        previous = [:]
-    }
+    struct Scan: Sendable {
+        private let previous: [String: Entry]
+        private(set) var current = BundleNameCache()
 
-    /// Only what this pass asks about carries forward; a new system language drops it all.
-    init(reusing cache: BundleNameCache, languages: [String]) {
-        self.languages = languages
-        previous = cache.languages == languages ? cache.current : [:]
-    }
-
-    mutating func names(for url: URL, base: String, developmentRegion: String?) -> [String] {
-        let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
-            .contentModificationDate
-        if let cached = previous[url.path], cached.modified == modified {
-            current[url.path] = cached
-            return cached.names
+        init(reusing cache: BundleNameCache, languages: [String]) {
+            previous = cache.languages == languages ? cache.entries : [:]
+            current.languages = languages
         }
-        let names = BundleLocalization.names(
-            for: url, base: base, developmentRegion: developmentRegion, languages: languages)
-        current[url.path] = Entry(modified: modified, names: names)
-        return names
+
+        mutating func names(for url: URL, base: String, developmentRegion: String?) -> [String] {
+            let path = url.path
+            let modified = try? url.resourceValues(forKeys: [.contentModificationDateKey])
+                .contentModificationDate
+            if let cached = previous[path], cached.modified == modified {
+                current.entries[path] = cached
+                return cached.names
+            }
+            let names = BundleLocalization.names(
+                for: url, base: base, developmentRegion: developmentRegion, languages: current.languages)
+            current.entries[path] = Entry(modified: modified, names: names)
+            return names
+        }
     }
 }

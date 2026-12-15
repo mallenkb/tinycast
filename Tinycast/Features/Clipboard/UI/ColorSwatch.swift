@@ -12,8 +12,14 @@ struct ColorSwatch: View {
             cornerRadius: cornerRadius ?? metrics.radius.thumbnail, style: .continuous)
         shape
             .fill(Theme.Colors.controlSurface)
-            // Built only where there is alpha, else every row pays for a Canvas nothing can see.
-            .overlay { if color.hasAlpha { CheckerboardPattern().clipShape(shape) } }
+            .overlay {
+                if color.hasAlpha {
+                    CheckerboardPattern()
+                        .fill(Theme.Colors.checkerDark, style: FillStyle(eoFill: true))
+                        .background(Theme.Colors.checkerLight)
+                        .clipShape(shape)
+                }
+            }
             .overlay { shape.fill(color.swiftUIColor) }
             .overlay { shape.strokeBorder(Theme.Colors.cardStroke, lineWidth: 1) }
             // A swatch renders no text at all, so VoiceOver would otherwise reach nothing.
@@ -22,28 +28,19 @@ struct ColorSwatch: View {
     }
 }
 
-/// The transparency backdrop: two greys, so a half-alpha colour reads as translucent.
-private struct CheckerboardPattern: View {
+private struct CheckerboardPattern: Shape {
     private static let cell: CGFloat = 5
 
-    var body: some View {
-        Canvas { context, size in
-            context.fill(
-                Path(CGRect(origin: .zero, size: size)), with: .color(Theme.Colors.checkerLight))
-            let columns = Int((size.width / Self.cell).rounded(.up))
-            let rows = Int((size.height / Self.cell).rounded(.up))
-            for row in 0..<rows {
-                for column in 0..<columns where (row + column).isMultiple(of: 2) {
-                    context.fill(
-                        Path(
-                            CGRect(
-                                x: CGFloat(column) * Self.cell, y: CGFloat(row) * Self.cell,
-                                width: Self.cell, height: Self.cell)),
-                        with: .color(Theme.Colors.checkerDark))
-                }
-            }
+    // Even-odd fill cancels the overlaps, so one stripe per pair replaces a path per square.
+    func path(in rect: CGRect) -> Path {
+        var path = Path()
+        for x in stride(from: rect.minX, to: rect.maxX, by: 2 * Self.cell) {
+            path.addRect(CGRect(x: x, y: rect.minY, width: Self.cell, height: rect.height))
         }
-        .drawingGroup()
+        for y in stride(from: rect.minY + Self.cell, to: rect.maxY, by: 2 * Self.cell) {
+            path.addRect(CGRect(x: rect.minX, y: y, width: rect.width, height: Self.cell))
+        }
+        return path
     }
 }
 

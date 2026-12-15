@@ -182,7 +182,14 @@ struct AppInstallationTest {
             "visibility remains app-wide", results("Android Studio").entries.allSatisfy { $0.bundleID != id })
         visibility.setItemVisible(true, forKey: id)
         for url in [old, backup, preview] { try FileManager.default.removeItem(at: url) }
+        let target = root.appendingPathComponent(".hidden/Original.app", isDirectory: true)
+        try makeApp(target, id: "com.example.linked", version: "1.0")
+        let link = root.appendingPathComponent("Café #1 50%.app")
+        try FileManager.default.createSymbolicLink(at: link, withDestinationURL: target)
         await index.refresh()
+        let linked = index.apps.first { $0.bundleID == "com.example.linked" }
+        check("launch URL preserves the scoped link and special characters", linked?.url.path == link.path)
+        check("linked apps use the resolved identity", linked?.id == target.resolvingSymlinksInPath().path)
         check(
             "removing duplicate installations invalidates search results",
             results("Android Studio").entries.filter { $0.bundleID == id }.count == 1)
@@ -192,6 +199,13 @@ struct AppInstallationTest {
         check(
             "the last installation regains single-app actions",
             index.apps.first { $0.bundleID == id }?.primaryInstallationID == nil)
+        let original = index.apps
+        let meeting = AppEntry(id: "meeting:fixture", name: "Review", url: root, bundleID: nil, kind: .meeting)
+        index.setMeetings([meeting])
+        await index.refresh()
+        check("meetings precede scanned entries", index.apps.first?.id == meeting.id)
+        index.setMeetings([])
+        check("removing meetings preserves the original index", index.apps == original)
         await ranking.flush()
     }
 

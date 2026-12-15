@@ -148,6 +148,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `relaunch-test` | The shipped app delegate and relaunch helper — asynchronous cleanup, repeated quit requests, and a responsive replacement process |
 | `calc-test` | all of `Calculator/Model/` |
 | `calendar-test` | all of `Calendar/Model/` plus `EventEditorSession` — links, join window, day buckets, draft and form focus |
+| `network-process-test` | Network Monitor sample timing, split rows, per-process deltas, app grouping, idle periods and TCP statistics |
 | `clipboard-search-test` | Ordinary and OCR result ordering, opt-in lifecycle, cancellation, pins and type filters |
 | `clipboard-text-test` | Apple Vision/PDF extraction, scheduling, retry backoff and recovery |
 | `paste-sequence-test` | `Clipboard/Model/PasteSequence.swift` — the walk's order, its end, and what starts it over |
@@ -331,6 +332,13 @@ samples, use `log stream --info` with the same predicate. macOS controls retenti
 To check the 50–60 MB warmed idle target, compare `total` across repeated uses of the same feature
 after the palette and Settings close and background work settles. Between events, samples are about
 ten minutes apart below 100 MB combined and about one minute apart at or above it.
+
+To check graphics memory, start a fresh process and record the footprint before opening
+Network Monitor. Show the activity graph, close the panel and wait for idle cleanup. Repeat
+in a fresh process with a translucent colour in the launcher or Clipboard History. Check
+the graphics figure as well as the total. The graph and transparency grid use SwiftUI paths.
+In isolated measurements, drawing either with `Canvas` allocated about 105 MB of graphics
+memory on first use. Both views can share that allocation, so measure them separately.
 
 `Platform/Signposts.swift` emits eight intervals on the `com.tinycast.perf` subsystem: `AppCore.start`,
 `AppIndex.scan`, `AppIndex.rank`, `PaletteWindowController.show`, `UninstallScanner.discover`,

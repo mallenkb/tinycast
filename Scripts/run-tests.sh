@@ -214,6 +214,7 @@ run calc-test              Tinycast/Features/Calculator/Model/*.swift
 run index calc-performance Tinycast/Features/Calculator/Model/*.swift
 run calendar-test          Tinycast/Features/Calendar/Model/*.swift \
                            Tinycast/Features/Calendar/UI/EventEditorSession.swift
+run network-process-test   Tinycast/Features/NetworkMonitor/Model/*.swift
 run clipboard-test         $IMAGE_CONTENT $CLIPBOARD_STORE \
                            Tinycast/Platform/Images/ImageDerivative.swift \
                            Tinycast/Features/Clipboard/Model/ClipboardFilter.swift \
@@ -334,6 +335,7 @@ PALETTE_PANEL="Tinycast/Platform/Appearance.swift \
                            Tinycast/DesignSystem/Interaction/KeyboardFocus.swift \
                            Tinycast/DesignSystem/Interaction/Motion.swift \
                            Tinycast/DesignSystem/Interaction/AnimatedPanel.swift \
+                           Tinycast/Features/FileSearch/UI/FileSearchQuickLookController.swift \
                            Tinycast/Palette/PalettePanel.swift \
                            Tinycast/Palette/PaletteCaretView.swift"
 run palette-menu-click-test $PALETTE_PANEL

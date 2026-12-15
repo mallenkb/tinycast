@@ -21,10 +21,9 @@ struct DictationWritingSettingsView: View {
     @State private var download: Task<Void, Never>?
     @State private var operationID = UUID()
     @State private var previewApp = DictationPreviewApp.slack
-    @State private var showsPreview = false
-    @State private var showsFormatting = false
-    @State private var showsDetailedPreview = false
-    @State private var showsMoreOptions = false
+    @State private var showsCleanupModels = false
+    @State private var modelSelectionID = UUID()
+    @State private var cleanupModelQuery = ""
 
     private var localCleanupModels: [DictationCleanupModel.Variant] {
         let models: [DictationCleanupModel.Variant] = [.emberon2, .hexV31, .s1Mini, .s1ASRCleanup]
@@ -36,51 +35,15 @@ struct DictationWritingSettingsView: View {
         @Bindable var settings = settings
         Group {
             if page == .cleanup {
+                cleanupSections
+            }
+            if page == .apps {
                 Section {
-                    VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                        DictationCleanupLevelPicker(mode: $settings.dictationCleanupMode)
-                        if settings.dictationCleanupMode == .smart {
-                            modelCard
-                            if writing.selectedLocalModel == .hexV31 && settings.dictationSmartCleanup {
-                                Picker("Cleanup style", selection: $settings.dictationHexStyle) {
-                                    Text("Polished").tag(HexCleanupStyle.polished)
-                                    Text("Casual").tag(HexCleanupStyle.casual)
-                                    Text("As spoken").tag(HexCleanupStyle.verbatim)
-                                }
-                                Toggle(isOn: $settings.dictationHexWindowTerms) {
-                                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                                        Text("Use names and terms from the active window")
-                                        Text("Requires Accessibility access to read window text when dictation starts.")
-                                            .font(.caption).foregroundStyle(.secondary)
-                                    }
-                                }
-                                .toggleStyle(.switch)
-                                .disabled(settings.dictationHexStyle == .verbatim)
-                            }
-                        }
-                    }
-                    .padding(.vertical, Theme.Spacing.sm)
+                    formatOptions
                 } header: {
-                    SettingsSectionHeader(anchor: .dictationCleanup) { Text("Text cleanup") }
+                    SettingsSectionHeader(anchor: .dictationApps) { Text("App formatting") }
                 }
-                .settingsAnchor(.dictationCleanup)
-                Section {
-                    DisclosureGroup("Preview", isExpanded: $showsPreview) {
-                        cleanupSample
-                        DisclosureGroup("Try your own transcript", isExpanded: $showsDetailedPreview) {
-                            if showsPreview && showsDetailedPreview { DictationCleanupStage(app: $previewApp) }
-                        }
-                    }
-                    DisclosureGroup("Formatting", isExpanded: $showsFormatting) {
-                        formatOptions
-                    }
-                    DictationAppOverrides()
-                }
-                .onChange(of: navigation.scrollRequest, initial: true) { _, request in
-                    if case .row(.dictationCleanup, _) = request?.target {
-                        showsFormatting = true
-                    }
-                }
+                DictationAppOverrides()
             }
             if page == .transforms && !editorVisible {
                 Section {
@@ -199,46 +162,72 @@ struct DictationWritingSettingsView: View {
         .onChange(of: settings.dictationTransformID) { clearPreview() }
     }
 
-    private var cleanupSample: some View {
-        let input = "uh can you restart the k 8 s pods before standup um thanks"
-        let cleaned = "Can you restart the k 8 s pods before standup? Thanks."
-        let hex = settings.dictationSmartCleanup && writing.selectedLocalModel == .hexV31
-        let phrase = hex && settings.dictationHexWindowTerms ? "k8s" : "k 8 s"
-        let output = switch settings.dictationCleanupMode {
-        case .off: input
-        case .basic, .advanced: cleaned
-        case .smart:
-            if hex && settings.dictationHexStyle == .verbatim {
-                input
-            } else {
-                hex && settings.dictationHexStyle == .casual
-                    ? "can you restart the \(phrase) pods before standup? thanks"
-                    : "Could you restart the \(phrase) pods before standup? Thank you."
+    private var usesHex: Bool {
+        settings.dictationSmartCleanup && writing.selectedLocalModel == .hexV31
+    }
+
+    @ViewBuilder private var cleanupSections: some View {
+        @Bindable var settings = settings
+        Section {
+            DictationCleanupLevelPicker(mode: $settings.dictationCleanupMode).dictationRowInsets()
+            if settings.dictationSmartCleanup { modelCard.dictationRowInsets() }
+            if usesHex {
+                Picker("Writing style", selection: $settings.dictationHexStyle) {
+                    ForEach(HexCleanupStyle.allCases, id: \.self) { Text($0.title).tag($0) }
+                }
+                .dictationRowInsets()
             }
         }
-        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
-            Text("Illustrative English sample").font(.caption).foregroundStyle(.secondary)
-            LabeledContent("Before cleanup") { Text(verbatim: input) }
-            LabeledContent("After cleanup") { Text(verbatim: output) }
+        Section {
+            if usesHex {
+                Toggle(isOn: $settings.dictationHexWindowTerms) {
+                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                        Text("Use names from the active window")
+                        Text("Requires Accessibility access to read window text when dictation starts.")
+                            .font(.subheadline).foregroundStyle(.secondary)
+                    }
+                }
+                .toggleStyle(.switch)
+                .dictationRowInsets()
+                .settingsEnabled(settings.dictationHexStyle != .verbatim)
+            }
+            paragraphOptions.dictationRowInsets()
+        }
+        Section {
+            DictationCleanupStage(app: $previewApp)
+        } header: {
+            Text("Preview")
         }
     }
 
-    private var engineIsAppleIntelligence: Bool { settings.dictationCleanupEngine == "appleIntelligence" }
+    @ViewBuilder private var paragraphOptions: some View {
+        @Bindable var settings = settings
+        let arranges = settings.dictationCleanupMode == .advanced || settings.dictationCleanupMode == .smart
+        HStack(spacing: Theme.Spacing.lg) {
+            VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                SettingsRowTitle(.dictationCleanup, "Paragraphs")
+                if !arranges {
+                    Text("Needs Advanced or Smart cleanup").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            Spacer(minLength: Theme.Spacing.lg)
+            Picker("Paragraphs", selection: $settings.dictationParagraphs) {
+                Text("At pauses and topic changes").tag(DictationParagraphs.automatic)
+                Text("When I say \u{201C}new paragraph\u{201D}").tag(DictationParagraphs.spoken)
+                Text("Never").tag(DictationParagraphs.never)
+            }
+            .labelsHidden()
+            .fixedSize()
+        }
+        .settingsEnabled(arranges)
+    }
 
     @ViewBuilder private var modelCard: some View {
         let model = writing.selectedLocalModel
-        let downloading = model.map { writing.cleanup.downloading == $0 } ?? false
         let installed = model.map { writing.cleanup.isInstalled($0) } ?? true
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card)
         HStack(spacing: Theme.Spacing.lg) {
-            Image(systemName: engineIsAppleIntelligence ? "apple.intelligence" : "sparkles")
-                .font(.title3)
-                .foregroundStyle(.white)
-                .frame(width: Theme.Size.dialogIcon, height: Theme.Size.dialogIcon)
-                .background(Color.accentColor, in: RoundedRectangle(cornerRadius: Theme.Radius.menu))
-                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                Text(verbatim: model?.name ?? String(localized: "Apple Intelligence")).fontWeight(.medium)
+                Text(verbatim: writing.cleanupEngineName)
                 Group {
                     if let model {
                         let size = model.downloadBytes.formatted(.byteCount(style: .file))
@@ -251,63 +240,126 @@ struct DictationWritingSettingsView: View {
                         Text("Built into macOS")
                     }
                 }
-                .font(.caption).foregroundStyle(.secondary)
+                .font(.subheadline).foregroundStyle(.secondary)
             }
             Spacer(minLength: Theme.Spacing.lg)
-            if downloading, let model {
-                HStack(spacing: Theme.Spacing.sm) {
-                    ProgressView(value: Double(writing.cleanup.downloadedBytes), total: Double(model.downloadBytes))
-                        .progressViewStyle(.linear)
-                        .frame(width: Theme.Size.dictationCleanupProgress)
-                        .accessibilityLabel("Model download progress")
-                    Text(Double(writing.cleanup.downloadedBytes) / Double(model.downloadBytes),
-                         format: .percent.precision(.fractionLength(0)))
-                        .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }.buttonStyle(.link)
-                }
-            } else {
-                if let model, !installed {
-                    Button("Download") { startDownload(model) }
-                        .buttonStyle(.borderedProminent)
-                        .disabled(writing.cleanup.downloading != nil)
-                }
-                modelMenu(model: model, installed: installed)
+            if let active = writing.cleanup.downloading {
+                if active != model { Text(verbatim: active.name).font(.caption) }
+                downloadProgress(active)
+            } else if let model, !installed {
+                Button("Download") { startDownload(model) }.buttonStyle(.link)
+            }
+            Button("Change…") {
+                cleanupModelQuery = ""
+                showsCleanupModels = true
             }
         }
-        .padding(Theme.Spacing.lg)
-        .background(Theme.Colors.cardFill, in: shape)
+        .sheet(isPresented: $showsCleanupModels, onDismiss: { modelSelectionID = UUID() }) {
+            cleanupModelPicker
+        }
     }
 
-    private func modelMenu(model: DictationCleanupModel.Variant?, installed: Bool) -> some View {
-        @Bindable var settings = settings
-        return Menu("Change") {
-            Picker("Smart model", selection: $settings.dictationCleanupEngine) {
-                ForEach(localCleanupModels, id: \.self) { candidate in
-                    let size = candidate.downloadBytes.formatted(.byteCount(style: .file))
-                    Text(verbatim: writing.cleanup.isInstalled(candidate)
-                        ? String(localized: "\(candidate.name) · Downloaded")
-                        : "\(candidate.name) · \(size)")
-                        .tag(candidate.rawValue)
-                }
-                Text("Apple Intelligence · Built in").tag("appleIntelligence")
+    private func downloadProgress(_ model: DictationCleanupModel.Variant) -> some View {
+        let bytes = Double(writing.cleanup.downloadedBytes)
+        let total = Double(model.downloadBytes)
+        return HStack(spacing: Theme.Spacing.sm) {
+            ProgressView(value: bytes, total: total)
+                .progressViewStyle(.linear)
+                .frame(width: Theme.Size.dictationCleanupProgress)
+                .accessibilityLabel("Model download progress")
+            Text(bytes / total, format: .percent.precision(.fractionLength(0)))
+                .font(.caption).foregroundStyle(.secondary).monospacedDigit()
+            Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }.buttonStyle(.link)
+        }
+    }
+
+    private var cleanupModelPicker: some View {
+        let models = localCleanupModels.filter {
+            cleanupModelQuery.isEmpty || $0.name.localizedStandardContains(cleanupModelQuery)
+        }
+        let apple = String(localized: "Apple Intelligence")
+        let showsApple = cleanupModelQuery.isEmpty || apple.localizedStandardContains(cleanupModelQuery)
+        return DictationModelSheet(
+            title: "Smart model", query: $cleanupModelQuery, isPresented: $showsCleanupModels
+        ) {
+            if models.isEmpty && !showsApple {
+                Text("No results").foregroundStyle(.secondary)
             }
-            .pickerStyle(.inline)
-            if let model, installed {
-                Divider()
-                Button("Remove \(model.name)", role: .destructive) {
-                    do { try writing.cleanup.remove(model) } catch { self.error = error.localizedDescription }
+            ForEach(models, id: \.self) { model in
+                cleanupModelChoice(model)
+                if model != models.last || showsApple { Divider() }
+            }
+            if showsApple { cleanupModelChoice(nil) }
+        } actions: {
+            if !error.isEmpty { Text(error).foregroundStyle(.red) }
+        }
+    }
+
+    private func cleanupModelChoice(_ model: DictationCleanupModel.Variant?) -> some View {
+        let selected = writing.selectedLocalModel == model
+        let installed = model.map { writing.cleanup.isInstalled($0) } ?? true
+        let name = model?.name ?? String(localized: "Apple Intelligence")
+        return HStack(spacing: Theme.Spacing.lg) {
+            if installed {
+                Button {
+                    modelSelectionID = UUID()
+                    settings.dictationCleanupEngine = model?.rawValue ?? "appleIntelligence"
+                    error = ""
+                } label: {
+                    HStack {
+                        SymbolImage(name: selected ? "largecircle.fill.circle" : "circle",
+                                    size: Theme.Typography.menuSymbolSize)
+                            .foregroundStyle(selected ? Color.accentColor : Color.secondary)
+                            .accessibilityHidden(true)
+                        Text(verbatim: name)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
                 }
-                .disabled(writing.cleanup.busy)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+                Text(model == nil ? "Built into macOS" : "Downloaded").font(.caption).foregroundStyle(.secondary)
+                if let model {
+                    Menu {
+                        Button("Remove \(model.name)", role: .destructive) {
+                            do { try writing.cleanup.remove(model) } catch { self.error = error.localizedDescription }
+                        }
+                    } label: {
+                        Image(systemName: "ellipsis.circle").accessibilityLabel("More options")
+                    }
+                    .menuStyle(.borderlessButton)
+                    .menuIndicator(.hidden)
+                    .fixedSize()
+                    .settingsEnabled(!writing.cleanup.busy && writing.cleanup.downloading == nil)
+                }
+            } else if let model {
+                Text(verbatim: name)
+                Spacer()
+                Text(model.downloadBytes.formatted(.byteCount(style: .file))).font(.caption).foregroundStyle(.secondary)
+                if writing.cleanup.downloading == model {
+                    downloadProgress(model)
+                } else {
+                    Button("Download") { startDownload(model, selectOnCompletion: true) }
+                        .settingsEnabled(writing.cleanup.downloading == nil)
+                }
             }
         }
-        .fixedSize()
-        .disabled(writing.cleanup.downloading != nil)
+        .padding(.vertical, Theme.Spacing.xxs)
     }
 
-    private func startDownload(_ model: DictationCleanupModel.Variant) {
+    private func startDownload(_ model: DictationCleanupModel.Variant, selectOnCompletion: Bool = false) {
         error = ""
+        let previous = settings.dictationCleanupEngine
+        let selectionID = modelSelectionID
         download = Task {
-            do { try await writing.cleanup.download(model) } catch {
+            do {
+                try await writing.cleanup.download(model)
+                if selectOnCompletion, !Task.isCancelled, showsCleanupModels, selectionID == modelSelectionID,
+                    settings.dictationCleanupEngine == previous, writing.cleanup.isInstalled(model)
+                {
+                    settings.dictationCleanupEngine = model.rawValue
+                }
+            } catch {
                 if !Task.isCancelled { self.error = error.localizedDescription }
             }
         }
@@ -317,63 +369,42 @@ struct DictationWritingSettingsView: View {
         @Bindable var settings = settings
         let kind = previewApp.kind
         let format = settings.dictationFormatsByApp ? settings.dictationAppFormats[kind] : .full
-        let arranges = settings.dictationCleanupMode == .advanced || settings.dictationCleanupMode == .smart
         Toggle(isOn: $settings.dictationFormatsByApp) {
             VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                SettingsRowTitle(.dictationCleanup, "Format for each app")
-                Text("Off gives every app paragraphs and lists.").font(.caption).foregroundStyle(.secondary)
+                SettingsRowTitle(.dictationApps, "Format for each app").fontWeight(.semibold)
+                Text("Choose how lists and paragraphs appear.").font(.subheadline).foregroundStyle(.secondary)
             }
         }
         .toggleStyle(.switch)
+        .dictationRowInsets()
         if settings.dictationFormatsByApp {
-            Picker("Application", selection: $previewApp) {
+            Picker("App group", selection: $previewApp) {
                 ForEach(DictationPreviewApp.allCases) { app in
                     Text(verbatim: app.kind.settingsTitle).tag(app)
                 }
             }
-            SettingsRow(title: kind.settingsApps, subtitle: kind.settingsEffect(of: format)) {
-                DictationPreviewAppIcon(app: previewApp)
-            } trailing: {
-                Picker(kind.settingsFormatHeader, selection: $settings.dictationAppFormats[kind]) {
-                    ForEach(DictationFormat.allCases, id: \.self) { Text($0.settingsTitle).tag($0) }
-                }
-                .pickerStyle(.segmented)
-                .labelsHidden()
-                .fixedSize()
+            .dictationRowInsets()
+            Picker(selection: $settings.dictationAppFormats[kind]) {
+                ForEach(DictationFormat.allCases, id: \.self) { Text($0.settingsTitle).tag($0) }
+            } label: {
+                Text("Format")
+                Text(verbatim: kind.settingsApps).font(.subheadline).foregroundStyle(.secondary)
             }
-        } else {
-            SettingsRow(
-                title: String(localized: "Same format in every app"),
-                subtitle: String(localized: "Paragraphs and lists everywhere.")
-            ) {
-                EmptyView()
-            }
-        }
-        if format == .full {
-            HStack(spacing: Theme.Spacing.lg) {
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    SettingsRowTitle(.dictationCleanup, "Paragraphs")
-                    if !arranges {
-                        Text("Needs Advanced or Smart cleanup").font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-                Spacer(minLength: Theme.Spacing.lg)
-                Picker("Paragraphs", selection: $settings.dictationParagraphs) {
-                    Text("At pauses and topic changes").tag(DictationParagraphs.automatic)
-                    Text("When I say \u{201C}new paragraph\u{201D}").tag(DictationParagraphs.spoken)
-                    Text("Never").tag(DictationParagraphs.never)
-                }
-                .labelsHidden()
-                .fixedSize()
-            }
-            .settingsEnabled(arranges)
+            .accessibilityLabel(Text(verbatim: kind.settingsFormatHeader))
+            .help(kind.settingsEffect(of: format))
+            .dictationRowInsets()
         }
         if settings.dictationFormatsByApp && format != DictationAppFormats.suggested(for: kind) {
             Button("Use suggested") { settings.dictationAppFormats[kind] = DictationAppFormats.suggested(for: kind) }
                 .buttonStyle(.link)
                 .font(.caption)
         }
-        DisclosureGroup(isExpanded: $showsMoreOptions) {
+        if settings.dictationFormatsByApp { appDetection }
+    }
+
+    @ViewBuilder private var appDetection: some View {
+        @Bindable var settings = settings
+        DisclosureGroup("App detection") {
             Toggle(isOn: $settings.dictationDetectsWebApps) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Recognize web apps in browsers")
@@ -382,7 +413,6 @@ struct DictationWritingSettingsView: View {
                 }
             }
             .toggleStyle(.switch)
-            .disabled(!settings.dictationFormatsByApp)
             Toggle(isOn: $settings.dictationDetectsTerminalAgents) {
                 VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
                     Text("Recognize coding agents in terminals")
@@ -391,20 +421,13 @@ struct DictationWritingSettingsView: View {
                 }
             }
             .toggleStyle(.switch)
-            .disabled(!settings.dictationFormatsByApp)
             HStack {
                 Spacer()
                 Button("Reset formats to suggested") { settings.dictationAppFormats = DictationAppFormats() }
                     .disabled(settings.dictationAppFormats == DictationAppFormats())
             }
-        } label: {
-            Button {
-                withAnimation { showsMoreOptions.toggle() }
-            } label: {
-                Text("More options").frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
         }
+        .dictationRowInsets()
     }
 
     private var transformDownload: DictationCleanupModel.Variant? {
@@ -522,9 +545,7 @@ private struct DictationAppOverrides: View {
     @State private var picking = false
 
     var body: some View {
-        DisclosureGroup("App overrides") {
-            Text("Use a different cleanup or transform when dictating into these apps.")
-                .font(.caption).foregroundStyle(.secondary)
+        Section("App overrides") {
             ForEach(settings.dictationAppOverrides.keys.sorted(), id: \.self) { bundleID in
                 DictationAppOverrideRow(
                     bundleID: bundleID, transforms: writing.store.savedTransforms, override: override(for: bundleID)
@@ -532,13 +553,16 @@ private struct DictationAppOverrides: View {
                     settings.dictationAppOverrides[bundleID] = nil
                 }
             }
-            Button("Add Application…") { picking = true }
-                .popover(isPresented: $picking, arrowEdge: .bottom) {
-                    AppPickerPopover(excluded: Set(settings.dictationAppOverrides.keys)) { bundleID in
-                        settings.dictationAppOverrides[bundleID] = [:]
-                        picking = false
+            LabeledContent("Application") {
+                Button("Choose an app…") { picking = true }
+                    .popover(isPresented: $picking, arrowEdge: .bottom) {
+                        AppPickerPopover(excluded: Set(settings.dictationAppOverrides.keys)) { bundleID in
+                            settings.dictationAppOverrides[bundleID] = [:]
+                            picking = false
+                        }
                     }
-                }
+            }
+            .dictationRowInsets()
         }
     }
 

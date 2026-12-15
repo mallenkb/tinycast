@@ -56,6 +56,9 @@ These models and Parakeet Ultra adjust the first live preview to avoid guessing 
 Version 0.1.39 adds an optional menu bar network monitor with live speeds, per-app traffic and local daily totals.
 Version 0.1.40 keeps menu bar speeds in fixed columns, adds Network Monitor settings and Quick Look
 in File Search, and offers optional Hex cleanup for dictation.
+Version 0.1.41 groups network traffic by app, fetches the public IP in the background, and uses less
+memory in the launcher and network graph. Dictation Settings adds searchable history and a
+side-by-side cleanup preview.
 GitHub Actions now provides fork-specific build checks and a manual signed release workflow.
 
 How a build reaches a user. The local development loop is in [development.md](development.md);
