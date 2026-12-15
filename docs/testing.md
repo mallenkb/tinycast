@@ -711,6 +711,10 @@ a separate macOS user account for destructive checks. Permission grants remain a
 - Creating, renaming and deleting a file in `~/Desktop` shows in results within a second
 - **Rebuild Index** rebuilds while the old index keeps answering
 - Return opens, Command-Return reveals in Finder, and Copy Path keeps the palette open with a HUD
+- For a PDF in File Search or the launcher's file results, ⌘Y and the Quick Look action open the
+  system preview. Escape, Space, or ⌘Y returns to the selected row with the query intact.
+- A folder has no Quick Look action. Clicking another app while a file preview is open dismisses
+  the preview and the palette.
 - A file and a folder drag into Finder as copies and into a browser's upload field; a cancelled drag
   flies back and leaves the palette up, a landed one hides it
 - Replacing a query quickly never lets an older result list overwrite the current query

@@ -53,6 +53,8 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     /// The palette's own view, for AppKit UI that must be anchored to it rather than drawn.
     var anchorView: NSView? { panel?.isVisible == true ? panel?.contentView : nil }
 
+    var quickLook: FileSearchQuickLookController? { panel?.quickLook }
+
     /// What the palette covered when it was summoned, for anything it expands into on dismissal.
     var previousTarget: InjectionTarget? {
         InjectionTarget.behindPalette(ownWindow: previousOwnWindow, app: previousApp)
@@ -151,6 +153,7 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
     func hide(restoreFocus: Bool) {
         NotesPanel.refusesInheritedKey = previousOwnWindow?.isVisible != true
         panel?.orderOut(nil)
+        quickLook?.close()
         NotesPanel.refusesInheritedKey = false
         core.inputSourceSwitcher.endSession()
         core.calendarCoordinator.paletteDidHide()
@@ -237,6 +240,10 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         commandEscapeTap.disable()
         guard isVisible, !core.isShowingDialog else { return }
         if core.palette.menuOpen { return }
+        if let quickLook, quickLook.isVisible {
+            quickLook.noteKeyLost()
+            return
+        }
         // A file panel sets its own level under ours, so sink rather than dismiss.
         if NSApp.modalWindow != nil {
             panel?.level = .normal
@@ -391,6 +398,9 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
         let root = RootPaletteView(restoringSelectionOnMount: false).paletteEnvironment(core)
         let panel = PalettePanel(rootView: root)
         panel.delegate = self
+        panel.quickLook.onKeyLost = { [weak self] in
+            self?.core.paletteCoordinator.hidePalette(restoreFocus: false)
+        }
         panel.paletteState = core.palette
         // The switch is scoped to the palette's own editing context, never applied globally.
         panel.onFieldEditorFocused = { [weak self] context in

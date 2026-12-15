@@ -1,8 +1,29 @@
 import AppKit
 import Carbon.HIToolbox
+import QuickLookUI
 import SwiftUI
 
 final class PalettePanel: NSPanel, AnimatedPanel {
+    let quickLook = FileSearchQuickLookController()
+
+    // AppKit calls these responder methods on the main thread when the preview takes or gives up key.
+    nonisolated override func acceptsPreviewPanelControl(_ panel: QLPreviewPanel?) -> Bool {
+        MainActor.assumeIsolated { quickLook.acceptsControl }
+    }
+
+    nonisolated override func beginPreviewPanelControl(_ panel: QLPreviewPanel?) {
+        guard let panel else { return }
+        MainActor.assumeIsolated { quickLook.beginControl(of: panel) }
+    }
+
+    nonisolated override func endPreviewPanelControl(_ panel: QLPreviewPanel?) {
+        guard let panel else { return }
+        MainActor.assumeIsolated {
+            quickLook.endControl(of: panel)
+            if isVisible, !panel.isVisible { makeKey() }
+        }
+    }
+
     enum HeaderFieldBoundary {
         case leading
         case trailing
