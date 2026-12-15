@@ -530,8 +530,10 @@ requirements as placeholders. It generates a prompt instead of executing the dic
 The main Dictation page groups the Dictation History and Dictation Settings commands with Enable
 Dictation. Recording groups Push to talk, both Hands-free shortcuts, Paste last transcript,
 Undo last dictation, the microphone,
-Indicator & feedback, and Speech recognition. Writing groups Text cleanup, After dictation,
-Dictionary, and history retention. The Indicator & feedback row previews
+Indicator & feedback, and Speech & cleanup. Speech & cleanup groups the recognizer, cleanup level,
+and a short before-and-after example. Change opens a searchable five-model picker with download
+status and access to the full model catalog. Smart reveals the cleanup model. The preview also
+accepts custom transcripts. Writing groups After dictation, Dictionary, and history retention. The Indicator & feedback row previews
 the current style alongside the preview on its detail page. Settings search opens the detail
 page containing its target. The window Back and Forward buttons include these detail pages
 in their history, including the transform editor, and restore the page visited before switching
