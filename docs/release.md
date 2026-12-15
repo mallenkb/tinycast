@@ -54,6 +54,8 @@ to target a combined footprint of 50–60 MB.
 Version 0.1.38 adds Cohere Transcribe 2 Nano Q8, tstt Tiny and tstt Accurate for local dictation.
 These models and Parakeet Ultra adjust the first live preview to avoid guessing from partial words.
 Version 0.1.39 adds an optional menu bar network monitor with live speeds, per-app traffic and local daily totals.
+Version 0.1.40 keeps menu bar speeds in fixed columns, adds Network Monitor settings and Quick Look
+in File Search, and offers optional Hex cleanup for dictation.
 GitHub Actions now provides fork-specific build checks and a manual signed release workflow.
 
 How a build reaches a user. The local development loop is in [development.md](development.md);

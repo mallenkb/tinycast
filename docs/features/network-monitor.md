@@ -1,7 +1,8 @@
 # Network monitor
 
 Turn on **Settings → Network Monitor → Show in menu bar** to show download and upload speeds in the
-menu bar. Click the speeds for **Activity** and **Usage**. The monitor starts off.
+menu bar. The two rows share a fixed 58-point width so nearby icons stay in place as speeds change.
+Click the speeds for **Activity** and **Usage**. The monitor starts off.
 
 ## Invariants
 

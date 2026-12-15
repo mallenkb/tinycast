@@ -3,6 +3,8 @@ import SwiftUI
 /// Central design tokens; every dark colour is the literal the forced-dark build shipped.
 enum Theme {
     enum NetworkMonitor {
+        static let statusSize = CGSize(width: 58, height: 22)
+        static let statusUnitX: CGFloat = 35
         static let width: CGFloat = 358
         static let inset: CGFloat = 18
         static let tabInset: CGFloat = 16
