@@ -61,6 +61,7 @@ memory in the launcher and network graph. Dictation Settings adds searchable his
 side-by-side cleanup preview.
 Version 0.1.42 adds Quick Look to Clipboard History with ⌘Y. Settings runs in a separate
 process that exits when you close the window. This is the first Apple silicon-only release.
+Version 0.1.43 adds equal-width date fields and an inline calendar for custom Network Monitor usage ranges.
 GitHub Actions now provides fork-specific build checks and a manual signed release workflow.
 
 How a build reaches a user. The local development loop is in [development.md](development.md);

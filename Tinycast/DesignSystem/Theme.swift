@@ -8,6 +8,9 @@ enum Theme {
         static let width: CGFloat = 358
         static let inset: CGFloat = 18
         static let tabInset: CGFloat = 16
+        static let dateHeight: CGFloat = 31
+        static let dateInset: CGFloat = 7
+        static let controlRadius: CGFloat = 7
         static let corner: CGFloat = 18
         static let surface = Colors.adaptive(
             dark: NSColor(srgbRed: 36 / 255, green: 36 / 255, blue: 39 / 255, alpha: 1),

@@ -3,6 +3,8 @@ import SwiftUI
 struct NetworkUsageView: View {
     @Environment(NetworkMonitorCoordinator.self) private var monitor
     private enum Period { case today, yesterday, week, all, custom }
+    private enum Endpoint { case start, end }
+    @State private var editing: Endpoint?
     @State private var period = Period.today
     @State private var start = Calendar.current.startOfDay(for: Date())
     @State private var end = Calendar.current.startOfDay(for: Date())
@@ -90,6 +92,7 @@ struct NetworkUsageView: View {
     private func filter(_ choice: Period, _ title: LocalizedStringKey) -> some View {
         let selected = period == choice
         return Button {
+            editing = nil
             period = choice
         } label: {
             Text(title)
@@ -98,24 +101,64 @@ struct NetworkUsageView: View {
                 .lineLimit(1).minimumScaleFactor(0.8)
                 .padding(.horizontal, Theme.Spacing.xs)
                 .frame(maxWidth: .infinity, minHeight: 29)
-                .background(selected ? Style.control : .clear, in: RoundedRectangle(cornerRadius: 7))
+                .background(selected ? Style.control : .clear, in: RoundedRectangle(cornerRadius: Style.controlRadius))
+                .overlay {
+                    if selected && choice == .custom && editing == nil {
+                        selectionRing
+                    }
+                }
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
+    private var selectionRing: some View {
+        RoundedRectangle(cornerRadius: Style.controlRadius)
+            .stroke(Color.accentColor, lineWidth: Theme.Spacing.xxs)
+            .allowsHitTesting(false)
+    }
+
     private var dates: some View {
-        HStack(spacing: Theme.Spacing.md) {
-            DatePicker("From", selection: $start, in: min(earliest, end)...end, displayedComponents: .date)
-                .frame(maxWidth: .infinity)
-            Image(systemName: "arrow.right").foregroundStyle(Style.secondary)
-            DatePicker("To", selection: $end, in: start...max(start, monitor.now), displayedComponents: .date)
-                .frame(maxWidth: .infinity)
+        VStack(spacing: Theme.Spacing.md) {
+            HStack(spacing: Theme.Spacing.md) {
+                dateField(.start, "From", start)
+                dateField(.end, "To", end)
+            }
+            if let editing {
+                let first = editing == .start
+                let bounds = first ? min(earliest, end)...end : start...max(start, monitor.now)
+                DatePicker(
+                    first ? LocalizedStringKey("From") : LocalizedStringKey("To"),
+                    selection: first ? $start : $end, in: bounds, displayedComponents: .date
+                )
+                .labelsHidden()
+                .datePickerStyle(.graphical)
+                .id(editing)
+                .onChange(of: first ? start : end) { self.editing = nil }
+            }
         }
-        .labelsHidden()
-        .datePickerStyle(.field)
-        .padding(.horizontal, Style.inset)
+        .padding(.horizontal, Style.tabInset)
+    }
+
+    private func dateField(_ endpoint: Endpoint, _ label: LocalizedStringKey, _ date: Date) -> some View {
+        Button {
+            editing = editing == endpoint ? nil : endpoint
+        } label: {
+            HStack {
+                Text(date, format: .dateTime.day(.twoDigits).month(.twoDigits).year())
+                Spacer(minLength: Theme.Spacing.xs)
+                Image(systemName: "calendar")
+            }
+            .padding(.horizontal, Style.dateInset)
+            .frame(maxWidth: .infinity, minHeight: Style.dateHeight)
+            .background(Style.control, in: RoundedRectangle(cornerRadius: Style.controlRadius))
+            .overlay { if editing == endpoint { selectionRing } }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(Text(label))
+        .accessibilityValue(Text(date, style: .date))
     }
 
     private var details: some View {
