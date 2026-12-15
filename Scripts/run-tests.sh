@@ -463,6 +463,7 @@ run dictation-correction-test Tinycast/Features/Dictation/Model/DictationCorrect
                            Tinycast/Features/Dictation/Service/DictationSpellingLexicon.swift \
                            Tinycast/Platform/AppPaths.swift
 run -O dictation-advanced-test Tinycast/Features/Dictation/Model/DictationCurrencyData.generated.swift Tinycast/Features/Dictation/Model/DictationTextFormatter.swift Tinycast/Features/Dictation/Model/DictationLayout.swift Tinycast/Features/Dictation/Model/DictationWords.swift Tinycast/Features/Dictation/Model/DictationRecognition.swift
+run dictation-hex-test     Tinycast/Features/Dictation/Service/HexCleanup/*.swift
 run dictation-cleanup-test Tinycast/Features/Dictation/Model/DictationCleanupChunks.swift
 run dictation-retraction-test Tinycast/Features/Dictation/Model/DictationRetraction.swift
 run dictation-layout-test  Tinycast/Features/Dictation/Model/DictationCurrencyData.generated.swift Tinycast/Features/Dictation/Model/DictationTextFormatter.swift \

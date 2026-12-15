@@ -318,6 +318,13 @@ final class AppSettings {
         didSet { Stored.dictationCleanupEngine.store(dictationCleanupEngine, in: defaults) }
     }
 
+    var dictationHexWindowTerms: Bool {
+        didSet { Stored.dictationHexWindowTerms.store(dictationHexWindowTerms, in: defaults) }
+    }
+    var dictationHexStyle: HexCleanupStyle {
+        didSet { Stored.dictationHexStyle.store(dictationHexStyle, in: defaults) }
+    }
+
     var dictationSmartCleanup: Bool {
         didSet { Stored.dictationSmartCleanup.store(dictationSmartCleanup, in: defaults) }
     }
@@ -418,6 +425,10 @@ final class AppSettings {
 
     var dictationIdleRelease: DictationIdleRelease {
         didSet { Stored.dictationIdleRelease.store(dictationIdleRelease, in: defaults) }
+    }
+
+    var hexIdleRelease: DictationIdleRelease {
+        defaults.object(forKey: Key.dictationIdleRelease.rawValue) == nil ? .never : dictationIdleRelease
     }
 
     var dictationLanguage: String? {
@@ -725,6 +736,8 @@ final class AppSettings {
         dictationUsesApple = Stored.dictationUsesApple.load(from: defaults)
         dictationRemovesFillerWords = Stored.dictationRemovesFillerWords.load(from: defaults)
         dictationCleanupEngine = Stored.dictationCleanupEngine.load(from: defaults)
+        dictationHexWindowTerms = Stored.dictationHexWindowTerms.load(from: defaults)
+        dictationHexStyle = Stored.dictationHexStyle.load(from: defaults)
         dictationSmartCleanup = Stored.dictationSmartCleanup.load(from: defaults)
         dictationAdvancedCleanup = Stored.dictationAdvancedCleanup.load(from: defaults)
         dictationAutoTransform = Stored.dictationAutoTransform.load(from: defaults)
@@ -899,6 +912,8 @@ private enum Stored {
         Key.dictationRemovesFillerWords.rawValue, default: true)
     static let dictationCleanupEngine = Preference<String>(
         Key.dictationCleanupEngine.rawValue, default: DictationCleanupModel.Variant.defaultSmart.rawValue)
+    static let dictationHexWindowTerms = Preference<Bool>(Key.dictationHexWindowTerms.rawValue, default: false)
+    static let dictationHexStyle = Preference<HexCleanupStyle>(Key.dictationHexStyle.rawValue, default: .polished)
     static let dictationSmartCleanup = Preference<Bool>(Key.dictationSmartCleanup.rawValue, default: false)
     static let dictationAdvancedCleanup = Preference<Bool>(
         Key.dictationAdvancedCleanup.rawValue, default: false)

@@ -394,8 +394,58 @@ A take-back and its replacement stay together across model sections. If the spea
 a previously prepared section, Tinycast processes that section again after recording stops.
 When the whole correction exceeds the engine's section limit, Advanced handles it locally.
 
+### Hex desktop cleanup
+
+Choose Hex v3.1 under Smart cleanup. An English capture starts the 30.4 MB model download if
+needed. An interrupted download resumes, and a failed automatic download waits a minute before
+retrying. Installation verifies the pinned SHA-256 and compiles the model for Core ML.
+
+Tinycast runs Hex desktop's Rust tokenizer, schema-3 decoder, safety rules and post-processing
+with its CPU-only Swift Core ML bridge. Polished and Casual select the model's corresponding
+style. As spoken bypasses the tagger. For multilingual recognizers select English under Language.
+Auto passes through, except on Nano where the empty selection explicitly means English. Apple
+Dictation uses the preferred language. A missing model, expired deadline or failed line keeps the
+whole transcript. Dictionary entries supply saved vocabulary. Enable **Use names and terms from the active window**
+to add up to 24 temporary terms at recording start. This uses existing macOS Accessibility access.
+Hex reads visible text and document basenames, skips secure fields, and discards the terms at the end
+of the recording. Retrying a recording does not read the new window. A separate, explicitly enabled
+after-dictation transform can still run on the result.
+
+The worker stays warm across recordings by default. An explicit dictation idle-release setting
+applies to Hex as well. Disabling the engine or quitting releases the model.
+The pinned [desktop source](https://github.com/anomalyco/hex/tree/04c89c860ea0da45e2e8f349cf4646582aceedb4/src/dictation/cleanup)
+is the reference for the cleanup stage. Run `Scripts/compare-hex-cleanup.sh` with the Hex CLI,
+model directory and built Tinycast app to repeat the 126 output comparisons against Hex 3.7.0.
+
+### Cleanup benchmark on Apple M5 Pro
+
+On macOS 27.3, an optimized headless build processed 16 short synthetic English transcripts per
+engine through Tinycast's final cleanup path with Parakeet Ultra selected as the transcript source.
+The first transcript had no recording lead time. The next 15 allowed 1.5 seconds for recording-time
+preparation. Timings start when the transcript is ready and include Tinycast's rules and edit checks.
+Engine selection does not imply model inference on every input.
+
+| Engine | First result | Median with preparation | Exact text matches | Idle footprint | Increase over baseline |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Advanced | 17.3 ms | 5.7 ms | 14/16 | 8.3 MB | 3.6 MB |
+| Hex v3.1 (desktop) | 716.2 ms | 9.4 ms | 13/16 | 14.4 MB | 9.9 MB |
+| Emberon-2 Q4 | 9.4 ms | 48.5 ms | 8/16 | 11.5 MB | 6.8 MB |
+
+Memory is the physical footprint of the benchmark process and its children 65 seconds after the
+last transcript. Each run started near 4.6 MB and ended with zero children. The Hex row comes from a second run
+with the desktop runtime. Its footprint was 13.9 MB five seconds after explicitly unloading. The benchmark omits
+the menu bar UI and speech recognition. Exact matching counts punctuation and number formatting.
+Hex resolved both the recipient and number corrections. Advanced left both corrections in the text.
+Hex's three misses preserved the intended time, amount or number with different formatting.
+
+Run `Scripts/benchmark-cleanup.sh` to repeat the comparison using isolated benchmark settings.
+The [per-transcript results](../benchmarks/dictation-cleanup-m5-pro.csv) include the expected text,
+actual output and latency for every case.
+
+### Smart engines
+
 Smart cleanup is opt-in. Its engine defaults to Emberon-2 Q4, with Apple Intelligence,
-S1-mini by Superwhisper, and S1-ASR-Cleanup available as alternatives. S1-ASR-Cleanup is Daniel Rosehill's fine-tune of
+Hex v3.1, S1-mini by Superwhisper, and S1-ASR-Cleanup available as alternatives. S1-ASR-Cleanup is Daniel Rosehill's fine-tune of
 S1-mini by Superwhisper for dictation with paragraph breaks. Each Q4_K_M download has its own
 file in the shared caches, pinned to a repository revision and checked against its SHA-256 digest. The app
 bundles a pinned, statically linked llama.cpp server under `Contents/Helpers/TinycastCleanup`.
@@ -480,8 +530,10 @@ requirements as placeholders. It generates a prompt instead of executing the dic
 The main Dictation page groups the Dictation History and Dictation Settings commands with Enable
 Dictation. Recording groups Push to talk, both Hands-free shortcuts, Paste last transcript,
 Undo last dictation, the microphone,
-Indicator & feedback, and Speech recognition. Writing groups Text cleanup, After dictation,
-Dictionary, and history retention. The Indicator & feedback row previews
+Indicator & feedback, and Speech & cleanup. Speech & cleanup groups the recognizer, cleanup level,
+and a short before-and-after example. Change opens a searchable five-model picker with download
+status and access to the full model catalog. Smart reveals the cleanup model. The preview also
+accepts custom transcripts. Writing groups After dictation, Dictionary, and history retention. The Indicator & feedback row previews
 the current style alongside the preview on its detail page. Settings search opens the detail
 page containing its target. The window Back and Forward buttons include these detail pages
 in their history, including the transform editor, and restore the page visited before switching

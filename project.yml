@@ -74,6 +74,9 @@ targets:
       - path: NOTICE.md
         buildPhase: resources
     preBuildScripts:
+      - name: Build Hex desktop cleanup
+        script: '"$SRCROOT/Scripts/build-hex-cleanup.sh"'
+        basedOnDependencyAnalysis: false
       - name: Build local cleanup runtime
         script: '"$SRCROOT/Scripts/build-cleanup-runtime.sh"'
         basedOnDependencyAnalysis: false

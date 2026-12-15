@@ -6,7 +6,7 @@ enum DictationSettingsPage: CaseIterable {
     var title: LocalizedStringResource {
         switch self {
         case .home: "Dictation"
-        case .cleanup: "Text cleanup"
+        case .cleanup: "Speech & cleanup"
         case .transforms: "After dictation"
         case .dictionary: "Dictionary"
         case .appearance: "Indicator & feedback"
@@ -48,7 +48,6 @@ struct DictationSettingsOverview: View {
     var body: some View {
         @Bindable var settings = settings
         Section {
-            row(.cleanup, summary: cleanupSummary)
             row(.transforms, summary: transformSummary)
             row(.dictionary, summary: String(localized: "Names and phrases"))
             Picker(selection: $settings.dictationHistoryRetention) {
@@ -66,15 +65,6 @@ struct DictationSettingsOverview: View {
     private func row(_ page: DictationSettingsPage, summary: String = "") -> some View {
         DictationSettingsLink(page: page, open: open) {
             Text(summary).foregroundStyle(.secondary)
-        }
-    }
-
-    private var cleanupSummary: String {
-        switch settings.dictationCleanupMode {
-        case .off: String(localized: "Off")
-        case .basic: String(localized: "Basic")
-        case .advanced: String(localized: "Advanced")
-        case .smart: String(localized: "Smart") + " · " + writing.cleanupEngineName
         }
     }
 

@@ -147,6 +147,7 @@ enum SettingsFileSchema {
         case .dictationIdleIndicator: return bind(settings, \.dictationIdleIndicator)
         case .dictationModel: return bind(settings, \.dictationModel)
         case .dictationUsesApple: return bind(settings, \.dictationUsesApple)
+        case .dictationHexStyle: return bind(settings, \.dictationHexStyle)
         case .dictationCleanupEngine:
             return bind(settings, \.dictationCleanupEngine) {
                 $0 == "appleIntelligence" || DictationCleanupModel.Variant(rawValue: $0) != nil ? $0 : nil
@@ -269,6 +270,7 @@ extension WindowCycle: SettingsFileRawValue {}
 extension ClipboardDefaultAction: SettingsFileRawValue {}
 extension EmojiSkinTone: SettingsFileRawValue {}
 extension EmojiGridColumns: SettingsFileRawValue {}
+extension HexCleanupStyle: SettingsFileRawValue {}
 extension DictationModel: SettingsFileRawValue {}
 extension DictationIndicatorStyle: SettingsFileRawValue {}
 extension DictationParagraphs: SettingsFileRawValue {}

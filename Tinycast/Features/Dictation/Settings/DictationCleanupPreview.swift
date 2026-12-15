@@ -82,39 +82,21 @@ struct DictationCleanupLevelPicker: View {
     @Binding var mode: DictationCleanupMode
 
     private static let levels: [DictationCleanupMode] = [.off, .basic, .advanced, .smart]
-    private static let inset = Theme.Spacing.xxs
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.md) {
-            HStack(spacing: Theme.Spacing.xxs) {
+        LabeledContent {
+            Picker("Cleanup", selection: $mode) {
                 ForEach(Self.levels, id: \.self) { level in
-                    option(level)
+                    Text(Self.title(level)).tag(level)
                 }
             }
-            .padding(Self.inset)
-            .frame(maxWidth: .infinity)
-            .background(Theme.Colors.cardFill, in: RoundedRectangle(cornerRadius: Theme.Radius.card))
-            Text(Self.summary(mode)).foregroundStyle(.secondary)
-        }
-    }
-
-    private func option(_ level: DictationCleanupMode) -> some View {
-        let selected = mode == level
-        let shape = RoundedRectangle(cornerRadius: Theme.Radius.card - Self.inset)
-        return Button {
-            mode = level
+            .pickerStyle(.segmented)
+            .labelsHidden()
+            .fixedSize()
         } label: {
-            VStack(spacing: Theme.Spacing.xxs) {
-                Text(Self.title(level)).fontWeight(.semibold)
-                Text(Self.subtitle(level)).font(.caption).foregroundStyle(.secondary)
-            }
-            .padding(.vertical, Theme.Spacing.sm)
-            .frame(maxWidth: .infinity)
-            .background(selected ? Theme.Colors.controlSurface : Color.clear, in: shape)
-            .contentShape(shape)
+            Text("Cleanup")
+            Text(Self.summary(mode)).font(.caption).foregroundStyle(.secondary)
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     static func title(_ level: DictationCleanupMode) -> LocalizedStringKey {
@@ -126,21 +108,12 @@ struct DictationCleanupLevelPicker: View {
         }
     }
 
-    private static func subtitle(_ level: DictationCleanupMode) -> LocalizedStringKey {
-        switch level {
-        case .off: "As spoken"
-        case .basic: "Tidy"
-        case .advanced: "Clean"
-        case .smart: "Polished"
-        }
-    }
-
     private static func summary(_ level: DictationCleanupMode) -> LocalizedStringKey {
         switch level {
         case .off: "Exactly what you said."
         case .basic: "Removes fillers and formats numbers."
         case .advanced: "Also applies corrections, lists and paragraphs."
-        case .smart: "Rewrites for clarity. Never changes names or numbers."
+        case .smart: "Uses a cleanup model to edit the transcript."
         }
     }
 }

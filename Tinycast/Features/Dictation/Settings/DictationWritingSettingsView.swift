@@ -21,10 +21,11 @@ struct DictationWritingSettingsView: View {
     @State private var download: Task<Void, Never>?
     @State private var operationID = UUID()
     @State private var previewApp = DictationPreviewApp.slack
+    @State private var showsDetailedPreview = false
     @State private var showsMoreOptions = false
 
     private var localCleanupModels: [DictationCleanupModel.Variant] {
-        let models: [DictationCleanupModel.Variant] = [.emberon2, .s1Mini, .s1ASRCleanup]
+        let models: [DictationCleanupModel.Variant] = [.emberon2, .hexV31, .s1Mini, .s1ASRCleanup]
         let installed = models.filter { writing.cleanup.isInstalled($0) }
         return installed + models.filter { !installed.contains($0) }
     }
@@ -35,17 +36,39 @@ struct DictationWritingSettingsView: View {
             if page == .cleanup {
                 Section {
                     VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-                        SettingsRowTitle(.dictationCleanup, "Text cleanup")
                         DictationCleanupLevelPicker(mode: $settings.dictationCleanupMode)
-                        if settings.dictationCleanupMode == .smart || settings.dictationAutoTransform {
+                        if settings.dictationCleanupMode == .smart {
                             modelCard
+                            if writing.selectedLocalModel == .hexV31 && settings.dictationSmartCleanup {
+                                Picker("Cleanup style", selection: $settings.dictationHexStyle) {
+                                    Text("Polished").tag(HexCleanupStyle.polished)
+                                    Text("Casual").tag(HexCleanupStyle.casual)
+                                    Text("As spoken").tag(HexCleanupStyle.verbatim)
+                                }
+                                Toggle(isOn: $settings.dictationHexWindowTerms) {
+                                    VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+                                        Text("Use names and terms from the active window")
+                                        Text("Requires Accessibility access to read window text when dictation starts.")
+                                            .font(.caption).foregroundStyle(.secondary)
+                                    }
+                                }
+                                .toggleStyle(.switch)
+                                .disabled(settings.dictationHexStyle == .verbatim)
+                            }
                         }
                     }
                     .padding(.vertical, Theme.Spacing.sm)
+                } header: {
+                    SettingsSectionHeader(anchor: .dictationCleanup) { Text("Text cleanup") }
                 }
                 .settingsAnchor(.dictationCleanup)
                 Section {
-                    DictationCleanupStage(app: $previewApp)
+                    cleanupSample
+                    DisclosureGroup("Try your own transcript", isExpanded: $showsDetailedPreview) {
+                        if showsDetailedPreview { DictationCleanupStage(app: $previewApp) }
+                    }
+                } header: {
+                    Text("Preview")
                 }
                 formatSection
                 moreOptionsSection
@@ -61,6 +84,9 @@ struct DictationWritingSettingsView: View {
                     }
                     .toggleStyle(.switch)
                     .disabled(!hasDefaultTransform && !settings.dictationAutoTransform)
+                    if settings.dictationAutoTransform && !settings.dictationSmartCleanup {
+                        modelCard
+                    }
                     Picker("Default transform", selection: $settings.dictationTransformID) {
                         if !hasDefaultTransform {
                             Text("No transform").tag(settings.dictationTransformID)
@@ -153,6 +179,7 @@ struct DictationWritingSettingsView: View {
         .onDisappear {
             operation?.cancel(); download?.cancel()
         }
+        .onChange(of: settings.dictationHexStyle) { clearPreview() }
         .onChange(of: settings.dictationCleanupEngine) { clearPreview() }
         .onChange(of: settings.dictationSmartCleanup) { clearPreview() }
         .onChange(of: settings.dictationAdvancedCleanup) { clearPreview() }
@@ -162,6 +189,30 @@ struct DictationWritingSettingsView: View {
         .onChange(of: instructions) { clearPreview() }
         .onChange(of: settings.dictationAutoTransform) { clearPreview() }
         .onChange(of: settings.dictationTransformID) { clearPreview() }
+    }
+
+    private var cleanupSample: some View {
+        let input = "uh can you restart the k 8 s pods before standup um thanks"
+        let cleaned = "Can you restart the k 8 s pods before standup? Thanks."
+        let hex = settings.dictationSmartCleanup && writing.selectedLocalModel == .hexV31
+        let phrase = hex && settings.dictationHexWindowTerms ? "k8s" : "k 8 s"
+        let output = switch settings.dictationCleanupMode {
+        case .off: input
+        case .basic, .advanced: cleaned
+        case .smart:
+            if hex && settings.dictationHexStyle == .verbatim {
+                input
+            } else {
+                hex && settings.dictationHexStyle == .casual
+                    ? "can you restart the \(phrase) pods before standup? thanks"
+                    : "Could you restart the \(phrase) pods before standup? Thank you."
+            }
+        }
+        return VStack(alignment: .leading, spacing: Theme.Spacing.sm) {
+            Text("Illustrative English sample").font(.caption).foregroundStyle(.secondary)
+            LabeledContent("Before cleanup") { Text(verbatim: input) }
+            LabeledContent("After cleanup") { Text(verbatim: output) }
+        }
     }
 
     private var engineIsAppleIntelligence: Bool { settings.dictationCleanupEngine == "appleIntelligence" }
@@ -204,7 +255,7 @@ struct DictationWritingSettingsView: View {
                     Text(Double(writing.cleanup.downloadedBytes) / Double(model.downloadBytes),
                          format: .percent.precision(.fractionLength(0)))
                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
-                    Button("Cancel") { download?.cancel() }.buttonStyle(.link)
+                    Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }.buttonStyle(.link)
                 }
             } else {
                 if let model, !installed {
@@ -368,14 +419,14 @@ struct DictationWritingSettingsView: View {
         let title = switch model {
         case .s1Mini: "S1-mini by Superwhisper"
         case .s1ASRCleanup: "S1-ASR-Cleanup (S1-mini by Superwhisper)"
-        case .emberon2: model.name
+        case .emberon2, .hexV31: model.name
         }
         SettingsRow(
             title: title,
             subtitle: String(localized: "English only. \(size) download.")
         ) {
             if writing.cleanup.downloading == model {
-                Button("Cancel") { download?.cancel() }
+                Button("Cancel") { download?.cancel(); writing.cleanup.cancelHexDownload() }
             } else if writing.cleanup.isInstalled(model) {
                 Button(role: .destructive) {
                     do { try writing.cleanup.remove(model) } catch {

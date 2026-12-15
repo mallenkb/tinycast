@@ -6,6 +6,8 @@ verifying a change is [testing.md](testing.md).
 ## Requirements
 
 - macOS 26 or later (Liquid Glass).
+- Cargo and Rust with the host macOS target for Hex desktop cleanup. Universal builds require
+  both targets (`rustup target add aarch64-apple-darwin x86_64-apple-darwin`).
 - Xcode 27 — it provides the SwiftUI macro plugin and the SDK.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), and for linting:
   `brew install swiftlint`.

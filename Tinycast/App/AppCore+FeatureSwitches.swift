@@ -87,7 +87,10 @@ extension AppCore {
         FeatureSwitch({ _ = $0.aiEnabled }, apply: { $0.aiChatCoordinator.applyEnabled() }),
         FeatureSwitch(
             { _ = $0.dictationIdleRelease },
-            apply: { $0.dictationModels.setIdleRelease($0.settings.dictationIdleRelease) }),
+            apply: {
+                $0.dictationModels.setIdleRelease($0.settings.dictationIdleRelease)
+                $0.dictationCleanup.setHexIdleRelease($0.settings.hexIdleRelease)
+            }),
         FeatureSwitch(
             {
                 _ = $0.dictationEnabled
@@ -146,11 +149,13 @@ extension AppCore {
             {
                 _ = $0.dictationEnabled
                 _ = $0.dictationCleanupEngine
+                _ = $0.dictationSmartCleanup
             },
             apply: {
                 if !$0.settings.dictationEnabled { $0.dictationWriting.cancel() }
                 if $0.settings.dictationEnabled {
-                    $0.dictationCleanup.stopIfModelChanged(to: $0.dictationWriting.selectedLocalModel)
+                    let selected = $0.dictationWriting.selectedLocalModel
+                    $0.dictationCleanup.stopIfModelChanged(to: selected == .hexV31 && !$0.settings.dictationSmartCleanup ? nil : selected)
                 } else {
                     $0.dictationCleanup.stop()
                 }

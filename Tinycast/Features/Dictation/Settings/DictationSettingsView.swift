@@ -17,6 +17,9 @@ struct DictationSettingsView: View {
     @State private var confirmingRemoval: DictationModel?
     @State private var microphones: [AVCaptureDevice] = []
     @State private var microphoneAccess = Permissions.microphoneAccess()
+    @State private var showsSpeechModels = false
+    @State private var speechModelQuery = ""
+    @State private var pendingSpeechModel: DictationModel?
     @State private var dictionaryWord = ""
     @State private var dictionaryMisspelling = ""
     var body: some View {
@@ -26,7 +29,9 @@ struct DictationSettingsView: View {
                 featureSection
                 recordingSection
                 DictationSettingsOverview(open: openPage)
-            case .cleanup: DictationWritingSettingsView(page: .cleanup)
+            case .cleanup:
+                speechRecognitionSection
+                DictationWritingSettingsView(page: .cleanup)
             case .transforms: DictationWritingSettingsView(page: .transforms)
             case .dictionary: dictionarySection
             case .appearance: appearanceSection
@@ -56,7 +61,7 @@ struct DictationSettingsView: View {
             }
         }
         .task(id: page) {
-            if page == .models { coordinator.models.refreshInstalledModels() }
+            if page == .models || page == .cleanup { coordinator.models.refreshInstalledModels() }
         }
     }
 
@@ -131,10 +136,10 @@ struct DictationSettingsView: View {
                     .accessibilityHidden(true)
             }
             .accessibilityValue(Text(settings.dictationIndicatorStyle.shape.title))
-            DictationSettingsLink(page: .models, open: openPage) {
+            DictationSettingsLink(page: .cleanup, open: openPage) {
                 Text(settings.dictationUsesApple
                     ? String(localized: "Apple Dictation")
-                    : settings.dictationModel.family.rawValue + " " + settings.dictationModel.variantTitle)
+                    : settings.dictationModel.title)
                     .foregroundStyle(.secondary)
             }
         } header: {
@@ -234,6 +239,117 @@ struct DictationSettingsView: View {
         }
     }
 
+    private var speechRecognitionSection: some View {
+        Section {
+            HStack(spacing: Theme.Spacing.lg) {
+                if let model = usesModel {
+                    speechModelLabel(model)
+                } else {
+                    Text("Apple Dictation")
+                }
+                Spacer()
+                Button("Change…") {
+                    speechModelQuery = ""
+                    showsSpeechModels = true
+                }
+                .sheet(isPresented: $showsSpeechModels, onDismiss: { pendingSpeechModel = nil }) {
+                    speechModelPicker
+                }
+            }
+            languagePicker
+        } header: {
+            Text("Speech recognition")
+        }
+    }
+
+    private var speechModelPicker: some View {
+        let models = Self.quickSpeechModels.filter {
+            speechModelQuery.isEmpty || $0.title.localizedStandardContains(speechModelQuery)
+        }
+        return VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
+            Text("Speech recognition").font(.headline)
+            TextField("Find a model", text: $speechModelQuery)
+            if models.isEmpty {
+                Text("No results").foregroundStyle(.secondary)
+            } else {
+                ScrollView {
+                    VStack(spacing: Theme.Spacing.sm) {
+                        ForEach(models, id: \.self) { model in
+                            speechModelChoice(model)
+                            if model != models.last { Divider() }
+                        }
+                    }
+                }
+            }
+            HStack {
+                Button("All models…") {
+                    showsSpeechModels = false
+                    openPage(.models)
+                }
+                Spacer()
+                Button("Done") { showsSpeechModels = false }.keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(Theme.Spacing.xl)
+        .frame(minWidth: 460, idealWidth: 500, minHeight: 340, idealHeight: 390)
+        .onExitCommand { showsSpeechModels = false }
+    }
+
+    private func speechModelLabel(_ model: DictationModel) -> some View {
+        VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
+            Text(verbatim: model.title)
+            Text(verbatim: model.summary).font(.caption).foregroundStyle(.secondary)
+        }
+    }
+
+    private func speechModelChoice(_ model: DictationModel) -> some View {
+        HStack(spacing: Theme.Spacing.lg) {
+            if coordinator.models.isInstalled(model) {
+                Button {
+                    pendingSpeechModel = nil
+                    use(model)
+                } label: {
+                    HStack {
+                        SymbolImage(name: usesModel == model ? "largecircle.fill.circle" : "circle",
+                                    size: Theme.Typography.menuSymbolSize)
+                            .foregroundStyle(usesModel == model ? Color.accentColor : Color.secondary)
+                            .accessibilityHidden(true)
+                        speechModelLabel(model)
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(usesModel == model ? .isSelected : [])
+                Text("Downloaded").font(.caption).foregroundStyle(.secondary)
+            } else {
+                speechModelLabel(model)
+                Spacer()
+                if coordinator.models.downloading == model {
+                    downloadControl(model)
+                } else {
+                    Text(verbatim: Self.size(of: model)).font(.caption).foregroundStyle(.secondary)
+                    Button("Download") { downloadSpeechChoice(model) }
+                        .disabled(coordinator.models.downloading != nil || coordinator.models.removing == model)
+                }
+            }
+        }
+        .padding(.vertical, Theme.Spacing.xxs)
+    }
+
+    private func downloadSpeechChoice(_ model: DictationModel) {
+        pendingSpeechModel = model
+        let previous = usesModel
+        Task {
+            await coordinator.downloadModel(model)
+            guard pendingSpeechModel == model else { return }
+            pendingSpeechModel = nil
+            if showsSpeechModels, usesModel == previous, coordinator.models.isInstalled(model) { use(model) }
+        }
+    }
+
+    private static let quickSpeechModels: [DictationModel] = [.ultra, .v3, .cohereNano, .tsttTiny, .tsttAccurate]
+
     @ViewBuilder private var modelSection: some View {
         let models = sortedModels.filter { !englishOnly || $0.isEnglishOnly }
         let installed = models.filter { coordinator.models.isInstalled($0) }
@@ -316,7 +432,8 @@ struct DictationSettingsView: View {
     }
 
     @ViewBuilder private var languagePicker: some View {
-        if let model = usesModel, model.isQwen || model.isCohere, coordinator.models.isInstalled(model) {
+        if let model = usesModel, coordinator.models.isInstalled(model),
+           model.isQwen || model.isCohere || (!model.isEnglishOnly && settings.dictationCleanupEngine == "hexV31") {
             Picker(selection: languageBinding) {
                 if model.isCohere {
                     Text(verbatim: DictationLanguage.english.displayName(locale: .current)).tag("")
