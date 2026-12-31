@@ -10,12 +10,21 @@ struct PaletteFrame: Equatable {
 @MainActor
 @Observable
 final class PaletteState {
-    var mode: PaletteMode = .launcher { didSet { restoredSelection = nil } }
+    var mode: PaletteMode = .launcher {
+        didSet {
+            restoredSelection = nil
+            clipboardFiles = nil
+        }
+    }
     /// The screens below `mode`, innermost last: a summon starts a new one, navigating pushes on.
     private(set) var backStack: [PaletteFrame] = []
     var query: String = "" { didSet { restoredSelection = nil } }
     @ObservationIgnored private(set) var restoredSelection: Int?
-    var selection: Int = 0
+    var selection: Int = 0 {
+        didSet { if clipboardFiles != nil { clipboardFiles = nil } }
+    }
+    /// The ordinary selection owns the preview and single-row actions even during a group drag.
+    var clipboardFiles: (ids: Set<UUID>, anchor: UUID)?
     /// True while an IME holds marked text, which leaves `query` empty. The panel publishes it.
     var isComposing = false
     var clipboardFilter: ClipboardFilter = .all {
@@ -85,6 +94,7 @@ final class PaletteState {
 
     func noteVisible(_ visible: Bool) {
         isVisible = visible
+        if !visible { clipboardFiles = nil }
     }
 
     var canGoBack: Bool { !backStack.isEmpty }

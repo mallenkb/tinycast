@@ -12,19 +12,36 @@ struct RowDragItem {
 
 /// A row another app can take. Copy only, so a user's file, an app or an owned blob never moves.
 struct RowDrag {
-    /// Read when the drag starts, not when the row draws; nil refuses the drag.
-    let item: () -> RowDragItem?
+    /// An empty payload refuses the drag.
+    let items: () -> [RowDragItem]
     /// A landed drop only; a refused one flies back to the row, so a drag that did nothing says so.
     let dropped: () -> Void
+
+    init(items: @escaping () -> [RowDragItem], dropped: @escaping () -> Void) {
+        self.items = items
+        self.dropped = dropped
+    }
+
+    init(item: @escaping () -> RowDragItem?, dropped: @escaping () -> Void) {
+        self.init(items: { item().map { [$0] } ?? [] }, dropped: dropped)
+    }
+}
+
+struct RowMultiSelection {
+    let isGrouped: Bool
+    let modify: (NSEvent.ModifierFlags) -> Void
 }
 
 extension View {
     /// Selects on the press rather than a double-click interval later; a double click activates.
     func onRowClick(
-        select: @escaping () -> Void, activate: @escaping () -> Void, drag: RowDrag? = nil
+        select: @escaping () -> Void, activate: @escaping () -> Void, drag: RowDrag? = nil,
+        multiSelection: RowMultiSelection? = nil
     ) -> some View {
         overlay(
-            RowPressCatcher(activation: .doubleClick, select: select, activate: activate, drag: drag))
+            RowPressCatcher(
+                activation: .doubleClick, select: select, activate: activate, drag: drag,
+                multiSelection: multiSelection))
     }
 
     /// A tap that can drag out: activation waits for the release, so a drag never activates.
@@ -44,6 +61,7 @@ private struct RowPressCatcher: NSViewRepresentable {
     let select: () -> Void
     let activate: () -> Void
     let drag: RowDrag?
+    var multiSelection: RowMultiSelection?
 
     func makeNSView(context: Context) -> RowPressView { RowPressView() }
 
@@ -52,6 +70,7 @@ private struct RowPressCatcher: NSViewRepresentable {
         view.select = select
         view.activate = activate
         view.drag = drag
+        view.multiSelection = multiSelection
     }
 }
 
@@ -70,6 +89,7 @@ private final class RowPressView: NSView, NSDraggingSource {
     var select: () -> Void = {}
     var activate: () -> Void = {}
     var drag: RowDrag?
+    var multiSelection: RowMultiSelection?
 
     /// Left button only, so the row's right-click catcher still opens the actions menu.
     override func hitTest(_ point: NSPoint) -> NSView? {
@@ -82,7 +102,13 @@ private final class RowPressView: NSView, NSDraggingSource {
     }
 
     override func mouseDown(with event: NSEvent) {
-        select()
+        if let multiSelection, !event.modifierFlags.isDisjoint(with: [.command, .shift]) {
+            multiSelection.modify(event.modifierFlags)
+            return
+        }
+        // Pressing a grouped row must keep the group intact until we know it was a click.
+        let deferSelection = multiSelection?.isGrouped == true
+        if !deferSelection { select() }
         if activation == .doubleClick {
             guard event.clickCount < 2 else {
                 activate()
@@ -91,11 +117,12 @@ private final class RowPressView: NSView, NSDraggingSource {
             guard drag != nil else { return }
         }
         guard pressBecomesDrag() else {
+            if deferSelection { select() }
             if activation == .release { activate() }
             return
         }
-        guard let item = drag?.item() else { return }
-        beginDrag(item, with: event)
+        guard let items = drag?.items(), !items.isEmpty else { return }
+        beginDrag(items, with: event)
     }
 
     /// Tracks the press itself, like `WindowDragHandle`, until it is released or leaves the slop.
@@ -120,17 +147,20 @@ private final class RowPressView: NSView, NSDraggingSource {
         return passedSlop
     }
 
-    private func beginDrag(_ item: RowDragItem, with event: NSEvent) {
-        let image = item.image
-        let dragging = NSDraggingItem(pasteboardWriter: item.writer)
-        // Sized to the image and centred on the cursor. The row's shape would stretch a thumbnail.
+    private func beginDrag(_ items: [RowDragItem], with event: NSEvent) {
         let origin = convert(event.locationInWindow, from: nil)
-        dragging.setDraggingFrame(
-            NSRect(
-                x: origin.x - image.size.width / 2, y: origin.y - image.size.height / 2,
-                width: image.size.width, height: image.size.height),
-            contents: image)
-        let session = beginDraggingSession(with: [dragging], event: event, source: self)
+        let dragging = items.map { item in
+            let image = item.image
+            let dragging = NSDraggingItem(pasteboardWriter: item.writer)
+            dragging.setDraggingFrame(
+                NSRect(
+                    x: origin.x - image.size.width / 2, y: origin.y - image.size.height / 2,
+                    width: image.size.width, height: image.size.height),
+                contents: image)
+            return dragging
+        }
+        let session = beginDraggingSession(with: dragging, event: event, source: self)
+        if items.count > 1 { session.draggingFormation = .stack }
         session.animatesToStartingPositionsOnCancelOrFail = true
     }
 

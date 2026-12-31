@@ -6,7 +6,7 @@ verifying a change is [testing.md](testing.md).
 ## Requirements
 
 - A Mac with Apple silicon running macOS 26 or later.
-- Cargo and Rust with the aarch64-apple-darwin target for Hex desktop cleanup.
+- Cargo and Rust with the aarch64-apple-darwin target for Hex desktop cleanup and TinyASR.
 - Xcode 27 — it provides the SwiftUI macro plugin and the SDK.
 - [XcodeGen](https://github.com/yonaskolb/XcodeGen), and for linting:
   `brew install swiftlint`.
@@ -269,6 +269,19 @@ The Nano Q8 weights are a separate download in Dictation settings.
 Makefile to compile the static C library for each target architecture. The first build needs
 network access. `DictationBridge.h` exposes the tstt and Nano headers to DictationHelper.
 Only the helper links the libraries. The app downloads each set of weights separately.
+
+### TinyASR and whisper.blood
+
+The first build needs network access. The DictationHelper target runs two scripts.
+
+- `Scripts/build-tinyasr-runtime.sh` checks out the C header and Rust source at a pinned
+  commit, skipping the model packs. Cargo builds the static library offline. The helper uses
+  the macOS zlib library to decompress the downloaded files in memory.
+- `Scripts/build-whisper-blood.sh` checks the SHA-256 digests of the pinned whisper.blood
+  source and Blood 0.0.22 compiler archives. Both stay in Xcode's build intermediates.
+  The build applies `Scripts/whisper-blood-pcm.patch` and embeds the resulting
+  `TinycastWhisper` executable in the dictation helper. Signing builds sign the nested
+  executable with the active identity and hardened runtime.
 
 ### Local text-cleanup runtime
 

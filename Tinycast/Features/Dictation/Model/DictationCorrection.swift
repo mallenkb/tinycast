@@ -118,32 +118,44 @@ struct DictationCorrection: Codable, Equatable, Identifiable, Sendable {
     }
 
     static func applying(_ entries: [Self], to text: String) -> String {
-        guard !entries.isEmpty else { return text }
-        return autoreleasepool { replace(in: text, using: entries) }
+        autoreleasepool { Replacements(entries)?.applying(to: text) ?? text }
     }
 
-    private static func replace(in text: String, using entries: [Self]) -> String {
-        let replacements = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
-        let punctuation = Self.punctuation.unicodeScalars.map { "\\x{\(String($0.value, radix: 16))}" }.joined()
-        let marks = "[\(punctuation)]"
-        let phrases = replacements.keys.sorted { $0.count > $1.count }.compactMap { key in
-            pattern(for: key, context: replacements[key]?.context, marks: marks)
-        }.joined(separator: "|")
-        guard !phrases.isEmpty else { return text }
-        let pattern = "(?<!\\S)\(marks)*?(\(phrases))(?=(?:['’]s)?\(marks)*(?:\\s|$))"
-        guard let expression = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return text }
-        var corrected = ""
-        var remaining = text.startIndex
-        for match in expression.matches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) {
-            guard let range = Range(match.range(at: 1), in: text),
-                let replacement = replacements[key(for: String(text[range]))]
-            else { continue }
-            corrected += text[remaining..<range.lowerBound]
-            corrected += replacement.spelling
-            remaining = range.upperBound
+    /// A recording can reuse one compiled dictionary across many partial transcripts.
+    struct Replacements {
+        private let replacements: [String: DictationCorrection]
+        private let expression: NSRegularExpression
+
+        init?(_ entries: [DictationCorrection]) {
+            guard !entries.isEmpty else { return nil }
+            let replacements = Dictionary(entries.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+            let punctuation = DictationCorrection.punctuation.unicodeScalars
+                .map { "\\x{\(String($0.value, radix: 16))}" }.joined()
+            let marks = "[\(punctuation)]"
+            let phrases = replacements.keys.sorted { $0.count > $1.count }.compactMap { key in
+                DictationCorrection.pattern(for: key, context: replacements[key]?.context, marks: marks)
+            }.joined(separator: "|")
+            guard !phrases.isEmpty else { return nil }
+            let pattern = "(?<!\\S)\(marks)*?(\(phrases))(?=(?:['’]s)?\(marks)*(?:\\s|$))"
+            guard let expression = try? NSRegularExpression(pattern: pattern, options: .caseInsensitive) else { return nil }
+            self.replacements = replacements
+            self.expression = expression
         }
-        corrected += text[remaining...]
-        return corrected
+
+        func applying(to text: String) -> String {
+            var corrected = ""
+            var remaining = text.startIndex
+            for match in expression.matches(in: text, range: NSRange(text.startIndex..<text.endIndex, in: text)) {
+                guard let range = Range(match.range(at: 1), in: text),
+                    let replacement = replacements[DictationCorrection.key(for: String(text[range]))]
+                else { continue }
+                corrected += text[remaining..<range.lowerBound]
+                corrected += replacement.spelling
+                remaining = range.upperBound
+            }
+            corrected += text[remaining...]
+            return corrected
+        }
     }
 
     private static func pattern(for key: String, context: Context?, marks: String) -> String? {

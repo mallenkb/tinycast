@@ -1,6 +1,14 @@
 import Foundation
 
 extension AppCore {
+    func prepareDictationModels() {
+        let local = settings.dictationEnabled && !settings.dictationUsesApple
+        let keepCleanup = local && settings.dictationSmartCleanup && dictationWriting.selectedLocalModel == .s1Mini
+        dictationModels.setIdleRelease(settings.dictationIdleRelease)
+        dictationModels.prepareForUse(local ? settings.dictationModel : nil)
+        dictationCleanup.setS1IdleRelease(keepCleanup ? settings.dictationIdleRelease : .afterDictation)
+    }
+
     /// What a settings change re-projects onto the running app, outside any view.
     struct FeatureSwitch: Sendable {
         let reads: @Sendable @MainActor (AppSettings) -> Void
@@ -86,9 +94,13 @@ extension AppCore {
             { _ = $0.notesShowsInMenuBar }, apply: { $0.notesCoordinator.applyMenuBarItem() }),
         FeatureSwitch({ _ = $0.aiEnabled }, apply: { $0.aiChatCoordinator.applyEnabled() }),
         FeatureSwitch(
-            { _ = $0.dictationIdleRelease },
+            {
+                _ = $0.dictationIdleRelease
+                _ = $0.dictationModel
+                _ = $0.dictationUsesApple
+            },
             apply: {
-                $0.dictationModels.setIdleRelease($0.settings.dictationIdleRelease)
+                $0.prepareDictationModels()
                 $0.dictationCleanup.setHexIdleRelease($0.settings.hexIdleRelease)
             }),
         FeatureSwitch(
@@ -159,6 +171,7 @@ extension AppCore {
                 } else {
                     $0.dictationCleanup.stop()
                 }
+                $0.prepareDictationModels()
             }),
         FeatureSwitch(
             { _ = $0.dictationHistoryRetention },

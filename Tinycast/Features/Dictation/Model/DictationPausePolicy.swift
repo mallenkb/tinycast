@@ -16,6 +16,8 @@ enum DictationPausePolicy {
     static let maximumSegmentSamples = 30 * sampleRate
     /// After a rejected cut, the next forced cut comes at most this far past the resume point.
     static let extensionSamples = 5 * sampleRate
+    /// Ultra pads every request to 15 seconds, so a window below that costs one pass at any length.
+    static let previewWindowSamples = 14 * sampleRate
     static let quietLevel: Float = 0.003
     static let maximumQuietLevel: Float = 0.02
     static let voiceLevel: Float = 0.004
@@ -61,6 +63,14 @@ enum DictationPausePolicy {
             end: DictationAudioChunks.quietestCut(
                 in: samples, from: searchStart, to: forcedLimit, window: forcedWindowSamples),
             resume: forcedLimit)
+    }
+
+    /// Where a live preview stops resending earlier audio: a pause, or the quietest moment once full.
+    static func previewCut(in samples: [Float]) -> Int? {
+        if let pause = nextCut(in: samples, start: 0, earliest: minimumSegmentSamples) { return pause.end }
+        guard samples.count >= previewWindowSamples else { return nil }
+        return DictationAudioChunks.quietestCut(
+            in: samples, from: minimumSegmentSamples, to: samples.count, window: forcedWindowSamples)
     }
 
     static func frameLevels(_ samples: ArraySlice<Float>) -> [Float] {

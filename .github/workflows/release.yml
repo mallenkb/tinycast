@@ -70,7 +70,7 @@ jobs:
           printf '%s\n' "$TINYCAST_XCODE_VERSION"
           [[ "$TINYCAST_XCODE_VERSION" =~ ^Xcode\ 27\. ]]
           if ! command -v swiftlint >/dev/null; then brew install swiftlint; fi
-      - name: Prepare Apple silicon Hex cleanup build
+      - name: Prepare Apple silicon Rust builds
         run: rustup target add aarch64-apple-darwin
       - name: Validate sources
         run: |
@@ -108,6 +108,7 @@ jobs:
             "$APP/Contents/Helpers/FileIndexHelper" \
             "$APP/Contents/Helpers/SpotlightContentHelper" \
             "$APP/Contents/Helpers/SearchIntentHelper" \
+            "$APP/Contents/Helpers/Tinycast Dictation.app/Contents/Helpers/TinycastWhisper" \
             "$APP/Contents/Helpers/Tinycast Dictation.app/Contents/MacOS/Tinycast Dictation"; do
             [[ "$(lipo -archs "$binary")" == arm64 ]]
           done

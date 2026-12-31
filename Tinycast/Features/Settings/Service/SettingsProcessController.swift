@@ -15,6 +15,7 @@ final class SettingsProcessController {
     /// Read only when the pane asks, as the in-process pane did: the scans are not free.
     private var hyperKeyInspection = HyperKeyInspection()
     private var calls: [UUID: Task<Void, Never>] = [:]
+    private var cleanupDownloadID: UUID?
     private var unsavedMCPServers: Set<UUID> = []
     /// Bumped as each process ends, so its status observer cannot outlive it.
     private var generation = 0
@@ -191,8 +192,15 @@ final class SettingsProcessController {
             core.dictationCoordinator.setEnabled(enabled)
         case .cancelDictationSetup:
             core.dictationCoordinator.cancelModelSetup()
-        case .cancelHexDownload:
-            core.dictationCleanup.cancelHexDownload()
+        case .cancelCleanupDownload(let model):
+            guard core.dictationCleanup.downloading == model else { return }
+            if let cleanupDownloadID {
+                calls[cleanupDownloadID]?.cancel()
+            } else if model == .hexV31 {
+                core.dictationCleanup.cancelHexDownload()
+            } else if core.dictationCoordinator.isSettingUpModels {
+                core.dictationCoordinator.cancelModelSetup()
+            }
         case .removeCorrection(let correction):
             core.dictationCoordinator.removeCorrection(correction)
         case .downloadDictationModel(let model):
@@ -258,7 +266,7 @@ final class SettingsProcessController {
             do {
                 try Task.checkCancellation()
                 switch call {
-                case .dictation(let call): reply = .dictation(try await performDictation(call))
+                case .dictation(let call): reply = .dictation(try await performDictation(call, id: id))
                 case .extensions(let call): reply = try await performExtension(call, report: report)
                 case .mcp(let call): reply = try await performMCP(call)
                 case .backup(let call): reply = try await performBackup(call, id: id)
@@ -277,11 +285,14 @@ final class SettingsProcessController {
         }
     }
 
-    private func performDictation(_ call: DictationCall) async throws -> String {
+    private func performDictation(_ call: DictationCall, id: UUID) async throws -> String {
         switch call {
         case .downloadSpeech(let model):
             await core.dictationCoordinator.downloadModel(model)
         case .downloadCleanup(let model):
+            guard core.dictationCleanup.downloading == nil else { return "" }
+            cleanupDownloadID = id
+            defer { if cleanupDownloadID == id { cleanupDownloadID = nil } }
             try await core.dictationCleanup.download(model)
         case .removeCleanup(let model):
             try core.dictationCleanup.remove(model)

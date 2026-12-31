@@ -478,6 +478,11 @@ final class PaletteWindowController: NSObject, NSWindowDelegate {
             }
             guard let character = Self.commandCharacter(from: event) else { return false }
             switch character {
+            case "a" where core.palette.mode == .clipboard:
+                let vm = core.palette
+                guard !vm.menuOpen, !vm.isComposing else { return false }
+                let rows = core.clipboardStore.search(vm.query, filter: vm.clipboardFilter)
+                return vm.selectAllClipboardFiles(in: rows)
             case ",":
                 self.core.settingsCoordinator.showSettings()
                 return true

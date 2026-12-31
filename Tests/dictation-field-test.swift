@@ -43,6 +43,7 @@ struct DictationFieldTest {
                "Appending a word preserves earlier fades")
         expect(edits("to Ann today", "to Ana today") == [.kept(0), .replaced(1), .kept(2)],
                "A correction changes a single word even when the suffix stays the same")
+        expect(edits("open the", "Open the") == [.kept(0), .kept(1)], "A capital letter alone is not a correction")
         expect(edits("a b c", "b c d") == [.followsDeletion(1), .kept(2), .inserted],
                "A rolling window retains the words that are still visible")
         expect(edits("email Ana now scratch that email Ben now", "email Ben now")
@@ -773,6 +774,7 @@ final class HotKeyManager {
 final class DictationCapture {
     nonisolated static let maximumSegmentSamples = 30 * DictationWire.sampleRate
     func recentSamples(seconds: Int) async -> [Float] { [] }
+    func samples(from start: Int, limit: Int, fallback: Int) async -> (start: Int, samples: [Float]) { (start, []) }
     func nextSegment(after start: Int) async -> (end: Int, samples: [Float])? { nil }
     static weak var latest: DictationCapture?
     var onLevels: (([Float]) -> Void)?
@@ -806,6 +808,7 @@ final class DictationModelStore {
 
     func isInstalled(_ model: DictationModel) -> Bool { true }
     func beginRecording(_ model: DictationModel) {}
+    var isPreparing: Bool { false }
     func endRecording() {}
     func download(_ model: DictationModel) async throws {}
     func delete(_ model: DictationModel) async throws {}
@@ -845,12 +848,11 @@ final class DictationPanelController {
     init(settings: AppSettings) { Self.latest = self }
     func showStarting(style: DictationIndicatorStyle) { isVisible = true }
     func showListening() {}
-    func showPreview(_ text: String, twoLines: Bool, cumulative: Bool) { state.transcript = text }
+    func showPreview(_ preview: DictationPreviewStabilizer.Preview, twoLines: Bool) { state.transcript = preview.text }
     func hidePreview() {}
     func showIdle(style: DictationIndicatorStyle) { isVisible = true }
     func releaseForDelivery() {}
     func collapsePill(onDismiss: @escaping @MainActor () -> Void) { onDismiss() }
-    func waitForCardToClose() async {}
     func applyTextVisibility() {}
     func showTranscribing() {}
     func showCountdown(_ seconds: Int) {}

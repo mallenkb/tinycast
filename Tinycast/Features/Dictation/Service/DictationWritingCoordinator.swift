@@ -28,6 +28,7 @@ final class DictationWritingCoordinator {
     @ObservationIgnored private var recordingEngine: String?
     @ObservationIgnored private var stableText = ""
     @ObservationIgnored private var preparedSections: [(source: String, result: String)] = []
+    @ObservationIgnored private var preparedPreview: (source: String, result: String)?
     @ObservationIgnored private var sectionTask: Task<Void, Never>?
     @ObservationIgnored private var acceptingSections = false
     @ObservationIgnored private var formatterWarmUp: Task<Void, Never>?
@@ -165,11 +166,39 @@ final class DictationWritingCoordinator {
         sectionTask = nil
         stableText = ""
         preparedSections = []
+        preparedPreview = nil
         prewarmedApple = nil
         cleanup.endRecording()
         formatterWarmUp?.cancel()
         formatterWarmUp = nil
         DictationTextFormatter.releaseCaches()
+    }
+
+    private static func needsNoRewrite(_ text: String) -> Bool {
+        DictationCleanupChunks.isSimpleSentence(text) && !DictationRetraction.containsCue(text)
+            && !DictationTextFormatter.preservesLiteral(text[...])
+    }
+
+    func preparePreview(_ raw: String, isEnglish: Bool?) {
+        guard acceptingSections, let recordingID, sectionTask == nil,
+            stableText.isEmpty, usesSmartCleanup, automaticTransform == nil,
+            selectedLocalModel == .s1Mini, cleanup.isInstalled(.s1Mini), !cleanup.busy,
+            let engine = recordingEngine, engine == settings.dictationCleanupEngine,
+            isEnglish ?? (NLLanguageRecognizer.dominantLanguage(for: raw) == .english),
+            !DictationRetraction.containsCue(raw)
+        else { return }
+        let source = DictationTextFormatter.removingFillerWords(raw)
+        guard let last = source.last, ".!?".contains(last), !Self.needsNoRewrite(source),
+            preparedPreview?.source != source else { return }
+        sectionTask = Task(priority: .utility) { [weak self] in
+            guard let self, !Task.isCancelled else { return }
+            let result = try? await smartCleanup(source, model: .s1Mini, engine: engine, isEnglish: true)
+            guard self.recordingID == recordingID else { return }
+            sectionTask = nil
+            guard !Task.isCancelled, settings.dictationCleanupEngine == engine else { return }
+            if let result { preparedPreview = (source, result) }
+            prepareNextSection()
+        }
     }
 
     func prepareStableTranscript(_ raw: String, isEnglish: Bool?) {
@@ -388,6 +417,14 @@ final class DictationWritingCoordinator {
             return try await cleanWithAppleIntelligence(
                 original, engine: engine, instructions: instructions(smart: true, transform: nil),
                 prewarmedSession: prewarmedSession, isEnglish: isEnglish, onFailure: reportSmartFailure)
+        }
+        if model == .s1Mini, automaticTransform == nil, recordingEngine == engine,
+            isEnglish ?? (NLLanguageRecognizer.dominantLanguage(for: original) == .english)
+        {
+            if let preparedPreview, original.utf8.elementsEqual(preparedPreview.source.utf8) {
+                return preparedPreview.result
+            }
+            if Self.needsNoRewrite(original) { return original }
         }
         var tail = original[...]
         var prefix = ""

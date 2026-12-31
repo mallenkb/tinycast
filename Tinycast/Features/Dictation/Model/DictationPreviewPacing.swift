@@ -1,38 +1,41 @@
 import Foundation
 
 struct DictationPreviewStart {
-    static let ultra = Self(minimumVoicedFrames: 15, secondCheckMS: 900, fallbackMS: 1150)
-    static let nano = Self(minimumVoicedFrames: 15, secondCheckMS: 900, fallbackMS: 1050)
-    static let tsttTiny = Self(minimumVoicedFrames: 18, secondCheckMS: 1000, fallbackMS: 1150)
-    static let tsttAccurate = Self(minimumVoicedFrames: 18, secondCheckMS: 950, fallbackMS: 1150)
+    static let ultra = Self(checksMS: [400, 500, 600, 700, 800, 900], minimumVoicedFrames: 10, minimumWords: 1)
+    static let nano = Self(checksMS: [700, 900, 1050], minimumVoicedFrames: 15)
+    static let tsttTiny = Self(checksMS: [700, 1000, 1150], minimumVoicedFrames: 18)
+    static let tsttAccurate = Self(checksMS: [700, 950, 1150], minimumVoicedFrames: 18)
 
+    /// Recording lengths at which to look for speech. The last one asks for recognition regardless.
+    private let checksMS: [Int]
     private let minimumVoicedFrames: Int
-    private let secondCheckMS: Int
-    private let fallbackMS: Int
-    private let firstCheckMS = 700
+    // One early word is often a guess, so a card that can't show guesses waits for a second.
+    private var minimumWords = 2
     // Audio buffers can arrive a little behind the clock that wakes the preview loop.
     private let toleranceMS = 50
 
-    var firstCheck: Duration { .milliseconds(firstCheckMS) }
+    var firstCheck: Duration { .milliseconds(checksMS[0]) }
+
+    private func delay(after milliseconds: Int) -> Duration? {
+        checksMS.first { milliseconds < $0 - toleranceMS }.map { .milliseconds($0 - milliseconds) }
+    }
 
     func retryDelay(for samples: [Float]) -> Duration? {
         let milliseconds = samples.count * 1000 / DictationPausePolicy.sampleRate
-        guard milliseconds < fallbackMS - toleranceMS else { return nil }
-        guard milliseconds >= firstCheckMS - toleranceMS else { return .milliseconds(firstCheckMS - milliseconds) }
+        guard let delay = delay(after: milliseconds) else { return nil }
+        guard milliseconds >= checksMS[0] - toleranceMS else { return delay }
         let levels = DictationPausePolicy.frameLevels(samples[...]).sorted()
         let threshold = max(2 * DictationPausePolicy.voiceLevel, 3 * levels[levels.count / 10])
-        guard levels[levels.count - minimumVoicedFrames] <= threshold else { return nil }
-        let next = milliseconds < secondCheckMS - toleranceMS ? secondCheckMS : fallbackMS
-        return .milliseconds(next - milliseconds)
+        return levels[levels.count - minimumVoicedFrames] <= threshold ? delay : nil
     }
 
     func retryDelay(after text: String, sampleCount: Int) -> Duration? {
-        // One early word is often a guess, but a short utterance still needs a preview.
-        let milliseconds = sampleCount * 1000 / DictationPausePolicy.sampleRate
-        guard milliseconds < fallbackMS - toleranceMS,
-            text.split(maxSplits: 1, whereSeparator: \.isWhitespace).count < 2
+        guard text.split(whereSeparator: \.isWhitespace).count < minimumWords,
+            let last = checksMS.last
         else { return nil }
-        return .milliseconds(fallbackMS - milliseconds)
+        let milliseconds = sampleCount * 1000 / DictationPausePolicy.sampleRate
+        if minimumWords == 1 { return delay(after: milliseconds) }
+        return milliseconds < last - toleranceMS ? .milliseconds(last - milliseconds) : nil
     }
 }
 
@@ -68,11 +71,11 @@ struct DictationPreviewPacing {
         stretch = min(Self.maximumStretch, 1 + unchangedResults / Self.resultsPerStretch)
     }
 
-    mutating func failed() {
-        settledAfterVoice = false
-        lastText = nil
-        unchangedResults = 0
-        stretch = 1
+    /// Recheck a changing phrase promptly and spend less time decoding settled speech.
+    func ultraInterval(tentative: Bool, first: Bool) -> Duration {
+        if first { return .milliseconds(200) }
+        if !tentative || unchangedResults > 0 { return .milliseconds(350) * min(2, stretch) }
+        return .milliseconds(275)
     }
 
     private static func sampleCount(in duration: Duration) -> Int {

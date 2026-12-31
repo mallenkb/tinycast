@@ -123,24 +123,25 @@ struct ClipboardScreen: PaletteScreen {
     }
 
     func body(selection: Int, scroll: ScrollIntent) -> AnyView {
-        AnyView(
-            content(selection: selection, scroll: scroll)
-                .onChange(of: ClipFollowKey(id: store.items.first?.id, token: vm.followToken)) {
-                    old, new in
-                    follow(from: old, to: new)
+        let rows = rows
+        let followKey = ClipFollowKey(id: store.items.first?.id, token: vm.followToken)
+        return AnyView(
+            content(rows: rows, selection: selection, scroll: scroll)
+                .onChange(of: rows) {
+                    if vm.clipboardFiles != nil { vm.clipboardFiles = nil }
                 }
+                .onChange(of: followKey) { old, new in follow(from: old, to: new) }
         )
     }
 
     @ViewBuilder
-    private func content(selection: Int, scroll: ScrollIntent) -> some View {
-        let rows = rows
+    private func content(rows: [ClipboardItem], selection: Int, scroll: ScrollIntent) -> some View {
         // Empty history: centre one message across the panel, not in the list column.
         if rows.isEmpty {
             // Names the filter, so one hiding every entry doesn't read as an empty history.
             EmptyResults(text: vm.clipboardFilter.emptyMessage)
         } else {
-            let selected = item(at: selection)
+            let selected = rows.indices.contains(selection) ? rows[selection] : nil
             HStack(spacing: 0) {
                 ClipboardList(
                     results: rows,

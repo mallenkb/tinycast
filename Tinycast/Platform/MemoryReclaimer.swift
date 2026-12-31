@@ -17,6 +17,7 @@ final class MemoryReclaimer {
     private var nextTrim = ContinuousClock.now
     private var idleBaseline: UInt64?
     private var pressureReliefPending = false
+    var onPressure: (() -> Void)?
 
     init(activity: @escaping () -> String?, releaseHiddenView: @escaping () -> Void, releaseCaches: @escaping () -> Void) {
         self.activity = activity
@@ -43,7 +44,10 @@ final class MemoryReclaimer {
     private func pressureChanged() {
         guard let event = pressureSource?.data else { return }
         pressureReliefPending = !event.isDisjoint(with: [.warning, .critical])
-        if pressureReliefPending { sample() }
+        if pressureReliefPending {
+            onPressure?()
+            sample()
+        }
     }
 
     private func sampleLater(overBudget: Bool) {

@@ -277,8 +277,8 @@ enum Theme {
         static let dictationModelStat: CGFloat = 72
         static let dictationModelErrors: CGFloat = 112
         static let dictationModelLive: CGFloat = 32
-        static let dictationCleanupProgress: CGFloat = 96
-        static let dictationModelAction: CGFloat = 96
+        static let dictationDownloadAction: CGFloat = 72
+        static let dictationDownloadStop: CGFloat = 7
         static let settingsSidebarIcon: CGFloat = 28
         /// Inside its tinted tile, whose inset brings it to the row icon's size.
         static let settingsSidebarGlyph: CGFloat = 14
@@ -399,13 +399,14 @@ enum Theme {
     }
 
     enum Duration {
-        static let dictationPreviewPause: TimeInterval = 4
         static let dictationCardToProcessing: TimeInterval = 0.1
         static let dictationPillCollapse: TimeInterval = 0.3
         static let dictationPreviewLineShift: TimeInterval = 0.32
-        static let dictationWordFade: TimeInterval = 0.7
-        static let dictationWordStagger: TimeInterval = 0.05
-        static let dictationBatchDelay: TimeInterval = 0.15
+        static let dictationWordFade: TimeInterval = 0.12
+        static let dictationWordSettle: TimeInterval = 0.25
+        static let dictationWordStagger: TimeInterval = 0.03
+        static let dictationBatchDelay: TimeInterval = 0.09
+        static let dictationGuessFade: TimeInterval = 0.1
         static let dictationCorrectionFade: TimeInterval = 0.16
         static let dictationIndicatorMorph: TimeInterval = 0.24
         static let dictationCountdownFade: TimeInterval = 0.65
@@ -563,7 +564,6 @@ enum Theme {
         static let dictationDarkBackground = Color(red: 36 / 255, green: 36 / 255, blue: 38 / 255)
         static let dictationOutline = Color(red: 68 / 255, green: 68 / 255, blue: 72 / 255)
         /// Selection fill, shared by every list so they look identical.
-        static let modelBadgeBackground = Color.accentColor.opacity(0.15)
         static let selection = ramp(dark: 0.08, light: 0.09)
         static let rowHover = ramp(dark: 0.03, light: 0.045)
         static let emojiCell = ramp(dark: 0.045, light: 0.04)

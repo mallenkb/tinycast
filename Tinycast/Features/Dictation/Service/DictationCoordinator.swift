@@ -58,6 +58,7 @@ final class DictationCoordinator {
     var onRecordingStarted: ((_ targetBundleID: String?, _ capturePID: pid_t?) -> Void)?
     var onRecordingEnded: (() -> Void)?
     var onStableTranscript: ((String, Bool?) -> Void)?
+    var onSettledPreview: ((String, Bool?) -> Void)?
     var usesHexCleanup: () -> Bool = { false }
     var processTranscript: ((String, DictationRecognition, DictationAppKind, DictationFormat,
                              Bool?, DictationModel?) async -> String)?
@@ -266,7 +267,7 @@ final class DictationCoordinator {
                     do {
                         return try await session.transcribe(audio.stream) { [weak self] text in
                             guard let self, token == current, phase == .listening else { return }
-                            receivePreview(text, cumulative: true, isEnglish: nil)
+                            receiveApplePreview(text)
                         }
                     } catch {
                         if let self, token == current { resetPreviewCleanup() }
@@ -417,7 +418,7 @@ final class DictationCoordinator {
                 .danger)
             return
         }
-        guard token == current else { return }
+        guard token == current, !Task.isCancelled else { return }
         capturedRecording = nil
         models.endRecording()
         if fellBack {
@@ -429,8 +430,6 @@ final class DictationCoordinator {
             showMessage(String(localized: "No speech detected"), .neutral)
             return
         }
-        await panel.waitForCardToClose()
-        guard token == current, !Task.isCancelled else { return }
         let sourceModel = usedApple ? nil : recording.source.model
         let english = englishOverride(model: sourceModel, language: recording.source.language)
         let hexSelected = cleanupMode == .smart && usesHexCleanup()
@@ -796,7 +795,7 @@ final class DictationCoordinator {
             true
         } else if model?.isCohere == true, language == nil {
             true
-        } else if (model?.isQwen == true || model?.isCohere == true), let language {
+        } else if model?.isQwen == true || model?.isCohere == true, let language {
             language == DictationLanguage.english.rawValue
         } else {
             nil
@@ -900,12 +899,14 @@ final class DictationCoordinator {
     }
 
     private static let previewSeconds = 5
+    private static let previewBacklogSeconds = 20
     private static let maximumSegmentFailures = 3
 
     private func startRecognition(model: DictationModel, language: String?) {
         guard model.supportsLivePreview else { return }
         let current = token
         let isEnglish = englishOverride(model: model, language: language)
+        let anchored = model.parakeetConfiguration != nil
         let cadence = Duration.milliseconds(model.isQwen ? 500 : 350)
         recognitionTask = Task { [weak self] in
             guard let self else { return nil }
@@ -915,11 +916,18 @@ final class DictationCoordinator {
             var hadPreview = settings.dictationLivePreview
             var failures = 0
             var preview = DictationPreviewPacing()
+            var previousText: String?
+            var stabilizer = DictationPreviewStabilizer()
+            lazy var dictionary = DictationCorrection.Replacements(corrections.entries)
+            func corrected(_ text: String) -> String {
+                dictionary?.applying(to: text) ?? text
+            }
+            var windowStart = 0
             var startup: DictationPreviewStart? = switch model {
             case .ultra: .ultra
             case .cohereNano: .nano
             case .tsttTiny: .tsttTiny
-            case .tsttAccurate: .tsttAccurate
+            case .tsttAccurate, .tinyASR, .whisperBase: .tsttAccurate
             default: nil
             }
             var nextRequest = ContinuousClock.now + (startup?.firstCheck ?? .milliseconds(350))
@@ -934,11 +942,16 @@ final class DictationCoordinator {
                 if hadPreview && !hasPreview {
                     panel.hidePreview()
                     resetPreviewCleanup()
+                    stabilizer = DictationPreviewStabilizer()
+                    preview = DictationPreviewPacing()
                 }
                 hadPreview = hasPreview
                 let wantsPreview = hasPreview && failures < 3
                 nextRequest = .now + (wantsPreview ? cadence * preview.stretch : .milliseconds(500))
-                if canRecognizeSegments, let segment = await capture.nextSegment(after: prefix?.end ?? 0) {
+                // A snapshot queued behind a cold load can outlive the recording.
+                guard !models.isPreparing else { continue }
+                let segmentStart = prefix?.end ?? 0
+                if canRecognizeSegments, let segment = await capture.nextSegment(after: segmentStart) {
                     guard token == current, phase == .listening, !Task.isCancelled else { break }
                     let recognition: DictationRecognition
                     do {
@@ -964,20 +977,47 @@ final class DictationCoordinator {
                     let cumulative = prefix?.recognition.appending(recognition) ?? recognition
                     prefix = RecognizedPrefix(end: segment.end, recognition: cumulative, model: model, language: language)
                     if phase == .listening { onStableTranscript?(cumulative.text, isEnglish) }
-                    continue
+                    // A pause can close both windows. Reuse only the exact segment we just accepted.
+                    guard wantsPreview, anchored, windowStart == segmentStart, settings.dictationLivePreview else {
+                        continue
+                    }
+                    stabilizer.finish(corrected(text))
+                    windowStart = segment.end
                 }
                 guard token == current, phase == .listening, !Task.isCancelled else { break }
                 guard wantsPreview, settings.dictationLivePreview else { continue }
                 do {
-                    let samples = await capture.recentSamples(seconds: Self.previewSeconds)
+                    var samples: [Float]
+                    if anchored {
+                        let window = await capture.samples(
+                            from: windowStart, limit: Self.previewBacklogSeconds * DictationWire.sampleRate,
+                            fallback: Self.previewSeconds * DictationWire.sampleRate)
+                        if window.start != windowStart { stabilizer.keepShownText() }
+                        (windowStart, samples) = window
+                    } else {
+                        samples = await capture.recentSamples(seconds: Self.previewSeconds)
+                    }
                     guard token == current, phase == .listening else { break }
                     if let delay = startup?.retryDelay(for: samples) {
                         nextRequest = .now + delay
                         continue
                     }
                     guard samples.count >= DictationWire.sampleRate / 4 else { continue }
-                    guard preview.shouldRequest(samples, at: .now) else { continue }
+                    guard preview.shouldRequest(samples, at: .now) else {
+                        stabilizer.settle()
+                        panel.showPreview(stabilizer.preview, twoLines: settings.dictationTwoLinePreview)
+                        continue
+                    }
                     let requested = ContinuousClock.now
+                    if anchored, let cut = DictationPausePolicy.previewCut(in: samples) {
+                        let finished = try await models.transcribe(
+                            Array(samples[..<cut]), model: model, language: language, purpose: .preview).text
+                        guard token == current, phase == .listening, !Task.isCancelled else { break }
+                        stabilizer.finish(corrected(finished))
+                        windowStart += cut
+                        samples.removeFirst(cut)
+                        guard samples.count >= DictationWire.sampleRate / 4 else { continue }
+                    }
                     let text = try await models.transcribe(
                         samples, model: model, language: language, purpose: .preview).text
                     guard token == current, phase == .listening, !Task.isCancelled else { break }
@@ -989,13 +1029,34 @@ final class DictationCoordinator {
                     }
                     startup = nil
                     preview.received(text)
-                    receivePreview(text, cumulative: false, isEnglish: isEnglish)
+                    if model == .ultra, cleanupMode == .smart, prefix == nil, windowStart == 0,
+                        samples.count < Self.previewSeconds * DictationWire.sampleRate,
+                        previousText == text || !DictationPausePolicy.containsVoice(
+                            samples.suffix(DictationWire.sampleRate / 8), noiseFloor: 0)
+                    {
+                        onSettledPreview?(text, isEnglish)
+                    }
+                    if anchored {
+                        stabilizer.receive(corrected(text))
+                    } else {
+                        stabilizer.receiveRolling(
+                            corrected(text), sliding: samples.count >= Self.previewSeconds * DictationWire.sampleRate)
+                    }
+                    let display = stabilizer.preview
+                    if model == .ultra {
+                        nextRequest = requested + preview.ultraInterval(
+                            tentative: !display.guess.isEmpty, first: previousText == nil)
+                    }
+                    previousText = text
+                    panel.showPreview(display, twoLines: settings.dictationTwoLinePreview)
+                    preparePreviewCleanup(text, isEnglish: isEnglish)
                 } catch {
                     guard token == current, phase == .listening, !Task.isCancelled else { break }
                     panel.hidePreview()
                     resetPreviewCleanup()
+                    stabilizer = DictationPreviewStabilizer()
+                    preview = DictationPreviewPacing()
                     failures += 1
-                    preview.failed()
                     nextRequest = .now + .milliseconds(1500)
                     Logger(subsystem: "com.tinycast.app", category: "DictationPreview")
                         .error("Live preview failed: \(error.localizedDescription, privacy: .public)")
@@ -1051,13 +1112,18 @@ final class DictationCoordinator {
         word.contains(where: \.isNumber) || amountWords.contains(String(word))
     }
 
-    private func receivePreview(_ text: String, cumulative: Bool, isEnglish: Bool?) {
+    private func receiveApplePreview(_ text: String) {
         guard settings.dictationLivePreview else {
             panel.hidePreview()
             resetPreviewCleanup()
             return
         }
-        panel.showPreview(text, twoLines: settings.dictationTwoLinePreview, cumulative: cumulative)
+        let recent = text.split(whereSeparator: \.isWhitespace).suffix(DictationPreviewStabilizer.maximumWords)
+        panel.showPreview(.init(settled: recent.joined(separator: " ")), twoLines: settings.dictationTwoLinePreview)
+        preparePreviewCleanup(text, isEnglish: nil)
+    }
+
+    private func preparePreviewCleanup(_ text: String, isEnglish: Bool?) {
         guard isEnglish != false, cleanupMode == .basic || cleanupMode == .advanced else { return }
         let blocks = DictationPreviewSequence.cleanupBlocks(in: text)
         let previous = previousCleanupBlocks

@@ -30,7 +30,8 @@ private extension DictationIndicatorStyle {
 @Observable
 final class DictationDisplayState {
     var transcript = ""
-    var previewPaused = false
+    /// Characters at the end of `transcript` that recognition may still change.
+    var guessCount = 0
     var foldingCard = false
     var foldingPill = false
     var hidesStatusText = false
@@ -469,6 +470,7 @@ struct DictationProcessingWidth: View {
 struct DictationTranscriptView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let transcript: String
+    var guessCount = 0
     let animates: Bool
     let twoLines: Bool
     let style: DictationIndicatorStyle
@@ -476,28 +478,34 @@ struct DictationTranscriptView: View {
     var maximumWidth = Theme.Size.dictationPreviewWidth
     @State private var displayedText = ""
     @State private var words: [Substring] = []
+    @State private var settledWords = 0
     @State private var reveals: [Int: WordReveal] = [:]
     @State private var outgoing: [OutgoingWord] = []
 
     private struct TranscriptUpdate: Equatable {
         let text: String
+        let guessCount: Int
         let animated: Bool
         let twoLines: Bool
     }
 
     private struct WordReveal {
         let start: Date
+        var fade = Theme.Duration.dictationWordFade
+        var settles: Date?
         var previous: String?
         var previousInk: Color?
 
-        var end: Date { start.addingTimeInterval(Theme.Duration.dictationWordFade) }
+        var end: Date {
+            let faded = start.addingTimeInterval(fade)
+            return settles.map { max(faded, $0.addingTimeInterval(Theme.Duration.dictationWordSettle)) } ?? faded
+        }
 
         func color(at date: Date, accent: Color, ink: Color) -> Color {
-            let progress = min(1, max(0, date.timeIntervalSince(start) / Theme.Duration.dictationWordFade))
-            let blend = min(1, max(0, (progress - 0.3) / 0.7))
-            let opacity = previous == nil
-                ? 0.16 + 0.84 * min(1, progress / 0.46)
-                : min(1, max(0, date.timeIntervalSince(start) / Theme.Duration.dictationCorrectionFade))
+            let opacity = min(1, max(0, date.timeIntervalSince(start) / fade))
+            let blend = settles.map {
+                min(1, max(0, date.timeIntervalSince($0) / Theme.Duration.dictationWordSettle))
+            } ?? 0
             return accent.mix(with: ink, by: blend * blend * (3 - 2 * blend)).opacity(opacity)
         }
     }
@@ -510,6 +518,7 @@ struct DictationTranscriptView: View {
         let text: String
         let ink: Color
         let start: Date
+        let fade: TimeInterval
     }
 
     private var accent: Color { style.isDark ? Theme.Colors.dictationDarkLiveInk : Theme.Colors.dictationLightLiveInk }
@@ -556,7 +565,7 @@ struct DictationTranscriptView: View {
         .accessibilityLabel(Text(verbatim: transcript))
         .opacity(folding ? 0 : 1)
         .animation(usesMotion ? .easeInOut(duration: Theme.Duration.dictationPreviewLineShift / 2) : nil, value: folding)
-        .task(id: TranscriptUpdate(text: transcript, animated: usesMotion, twoLines: twoLines)) {
+        .task(id: TranscriptUpdate(text: transcript, guessCount: guessCount, animated: usesMotion, twoLines: twoLines)) {
             let next = transcript.split(whereSeparator: \.isWhitespace).joined(separator: " ")
             await revealWords(in: next)
         }
@@ -607,7 +616,10 @@ struct DictationTranscriptView: View {
     private func revealWords(in source: String) async {
         updateText(source)
         let old = words
+        let oldSettled = settledWords
         words = DictationPreviewSequence.words(in: source)
+        let boundary = source.index(source.endIndex, offsetBy: -min(guessCount, source.count))
+        settledWords = words.count { $0.startIndex < boundary }
         guard usesMotion else {
             reveals = [:]
             outgoing = []
@@ -618,15 +630,29 @@ struct DictationTranscriptView: View {
         var active: [Int: WordReveal] = [:]
         var delay: TimeInterval = 0
         for (index, edit) in edits.enumerated() {
+            let settled = index < settledWords
             switch edit {
             case .inserted:
-                active[index] = WordReveal(start: now.addingTimeInterval(delay))
+                guard words[index].contains(where: { $0.isLetter || $0.isNumber }) else { continue }
+                let start = now.addingTimeInterval(delay)
+                active[index] = WordReveal(
+                    start: start, settles: settled ? start.addingTimeInterval(Theme.Duration.dictationWordFade) : nil)
                 delay = min(Theme.Duration.dictationBatchDelay, delay + Theme.Duration.dictationWordStagger)
             case .kept(let prior), .followsDeletion(let prior):
-                if let reveal = reveals[prior], reveal.end > now { active[index] = reveal }
+                var reveal = reveals[prior].flatMap { $0.end > now ? $0 : nil }
+                if settled, prior >= oldSettled, reveal?.settles == nil {
+                    reveal = reveal ?? WordReveal(start: .distantPast)
+                    reveal?.settles = now
+                }
+                active[index] = reveal
             case .replaced(let prior):
-                let oldInk = reveals[prior]?.color(at: now, accent: accent, ink: ink) ?? ink
-                active[index] = WordReveal(start: now, previous: String(old[prior]), previousInk: oldInk)
+                let wasSettled = prior < oldSettled
+                let oldInk = reveals[prior]?.color(at: now, accent: accent, ink: ink) ?? (wasSettled ? ink : accent)
+                active[index] = WordReveal(
+                    start: now,
+                    fade: wasSettled ? Theme.Duration.dictationCorrectionFade : Theme.Duration.dictationGuessFade,
+                    settles: settled ? (wasSettled ? .distantPast : now) : nil,
+                    previous: String(old[prior]), previousInk: oldInk)
             }
         }
         reveals = active
@@ -639,7 +665,7 @@ struct DictationTranscriptView: View {
 
     private func outgoingWords(for active: [Int: WordReveal], in source: String, at now: Date) -> [OutgoingWord] {
         let replacements = active.filter { _, reveal in
-            reveal.previous != nil && now.timeIntervalSince(reveal.start) < Theme.Duration.dictationCorrectionFade
+            reveal.previous != nil && now.timeIntervalSince(reveal.start) < reveal.fade
         }
         guard !replacements.isEmpty else { return [] }
         let lines = twoLines ? Array(wrappedLines.suffix(2)) : [NSRange(source.startIndex..., in: source)]
@@ -656,7 +682,7 @@ struct DictationTranscriptView: View {
                 let start = CTLineGetOffsetForStringIndex(layout, location.location - line.location, nil)
                 let end = CTLineGetOffsetForStringIndex(layout, NSMaxRange(location) - line.location, nil)
                 result.append(OutgoingWord(id: index, lineStart: line.location, x: min(start, end), width: abs(end - start),
-                                           text: previous, ink: oldInk, start: reveal.start))
+                                           text: previous, ink: oldInk, start: reveal.start, fade: reveal.fade))
             }
         }
         return result
@@ -667,7 +693,7 @@ struct DictationTranscriptView: View {
             .overlay(alignment: .leading) {
                 ZStack(alignment: .leading) {
                     ForEach(outgoing) { word in
-                        let fade = date.timeIntervalSince(word.start) / Theme.Duration.dictationCorrectionFade
+                        let fade = date.timeIntervalSince(word.start) / word.fade
                         if usesMotion, word.lineStart == lineStart, fade < 1 {
                             Text(verbatim: word.text)
                                 .foregroundStyle(word.ink)
@@ -736,12 +762,12 @@ struct DictationTranscriptView: View {
 
     private func text(at date: Date) -> AttributedString {
         var result = AttributedString(displayedText)
-        guard usesMotion else { return result }
-        for (index, reveal) in reveals where reveal.end > date {
-            let word = words[index]
-            guard let start = AttributedString.Index(word.startIndex, within: result),
-                  let end = AttributedString.Index(word.endIndex, within: result) else { continue }
-            result[start..<end].foregroundColor = reveal.color(at: date, accent: accent, ink: ink)
+        for index in words.indices {
+            let reveal = usesMotion ? reveals[index].flatMap { $0.end > date ? $0 : nil } : nil
+            guard index >= settledWords || reveal != nil else { continue }
+            guard let start = AttributedString.Index(words[index].startIndex, within: result),
+                  let end = AttributedString.Index(words[index].endIndex, within: result) else { continue }
+            result[start..<end].foregroundColor = reveal?.color(at: date, accent: accent, ink: ink) ?? accent
         }
         return result
     }
@@ -790,7 +816,7 @@ private struct DictationPanelView: View {
         ZStack(alignment: state.previewBelow ? .top : .bottom) {
             if !state.transcript.isEmpty {
                 DictationTranscriptView(
-                    transcript: state.transcript, animates: state.animatesTranscript,
+                    transcript: state.transcript, guessCount: state.guessCount, animates: state.animatesTranscript,
                     twoLines: state.twoLinePreview, style: style, folding: state.foldingCard)
                     .scaleEffect(x: state.foldingCard ? 0.16 : 1, y: state.foldingCard ? 0 : 1,
                                  anchor: state.previewBelow ? .top : .bottom)
@@ -802,12 +828,7 @@ private struct DictationPanelView: View {
                            alignment: state.previewBelow ? .top : .bottom)
                     .padding(state.previewBelow ? .top : .bottom,
                              Theme.Size.dictationIndicatorHeight + Theme.Spacing.md)
-                    .opacity(state.previewPaused ? 0 : 1)
-                    .animation(
-                        reduceMotion || !Motion.isEnabled || !state.animatesTranscript
-                            ? nil : .easeInOut(duration: Theme.Duration.dictationPreviewLineShift),
-                        value: state.previewPaused)
-                    .accessibilityHidden(state.previewPaused || state.foldingCard)
+                    .accessibilityHidden(state.foldingCard)
             }
             DictationIndicatorView(
                 style: style, phase: phase, hidesStatusText: state.hidesStatusText, folding: state.foldingPill,
@@ -1351,8 +1372,8 @@ final class DictationPanelController {
     private var panel: DictationPanel?
     private var escapeMonitors: [Any] = []
     private var transitionTask: Task<Void, Never>?
+    private var pendingDismissal: (@MainActor () -> Void)?
     private var collapseID: UUID?
-    private var previewPauseTask: Task<Void, Never>?
     private var elapsedTask: Task<Void, Never>?
     var onAccept: (() -> Void)?
     var onCancel: (() -> Void)?
@@ -1375,6 +1396,7 @@ final class DictationPanelController {
 
     private func cancelTransition() {
         collapseID = nil
+        pendingDismissal = nil
         transitionTask?.cancel()
         transitionTask = nil
         state.foldingCard = false
@@ -1387,9 +1409,6 @@ final class DictationPanelController {
         guard let screen else { return }
         state.levels = [Float](repeating: 0, count: DictationSpectrum.barCount)
         resetClocks()
-        previewPauseTask?.cancel()
-        previewPauseTask = nil
-        state.previewPaused = false
         state.transcript = ""
         if let panel, panel.isVisible {
             panel.ignoresMouseEvents = false
@@ -1418,9 +1437,6 @@ final class DictationPanelController {
         let screen = DictationPanel.activeScreen
         guard let screen else { return }
         if let panel, panel.isVisible {
-            previewPauseTask?.cancel()
-            previewPauseTask = nil
-            state.previewPaused = false
             state.transcript = ""
             panel.setStyle(style)
             panel.show(.idle)
@@ -1451,37 +1467,18 @@ final class DictationPanelController {
         if appeared { panel?.show(.listening) }
     }
 
-    func showPreview(_ text: String, twoLines: Bool, cumulative: Bool) {
-        let incoming = text.split(whereSeparator: \.isWhitespace).suffix(100).joined(separator: " ")
-        let previous = state.transcript
-        let preview = cumulative ? incoming : DictationPreviewSequence.merge(previous, incoming)
-        let hasNewText = !preview.isEmpty && preview != previous
-            && (cumulative || !previous.hasSuffix(" " + preview))
-        guard hasNewText || state.twoLinePreview != twoLines else { return }
-        if hasNewText {
-            state.transcript = preview
-            schedulePreviewPause()
-        }
+    func showPreview(_ preview: DictationPreviewStabilizer.Preview, twoLines: Bool) {
+        let text = preview.text
+        guard !text.isEmpty else { return }
+        state.guessCount = preview.guess.count
+        guard state.transcript != text || state.twoLinePreview != twoLines else { return }
+        state.transcript = text
         state.twoLinePreview = twoLines
         panel?.show(.listening)
     }
 
-    private func schedulePreviewPause() {
-        previewPauseTask?.cancel()
-        state.previewPaused = false
-        previewPauseTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(Theme.Duration.dictationPreviewPause)) } catch { return }
-            guard let self, !Task.isCancelled else { return }
-            state.previewPaused = true
-            previewPauseTask = nil
-        }
-    }
-
     func hidePreview() {
         guard !state.transcript.isEmpty else { return }
-        previewPauseTask?.cancel()
-        previewPauseTask = nil
-        state.previewPaused = false
         state.transcript = ""
         panel?.show(.listening)
     }
@@ -1494,6 +1491,10 @@ final class DictationPanelController {
     }
 
     func collapsePill(onDismiss: @escaping @MainActor () -> Void) {
+        if transitionTask != nil {
+            pendingDismissal = onDismiss
+            return
+        }
         guard panel?.isVisible == true, animatesTransitions else { onDismiss(); return }
         let id = UUID()
         collapseID = id
@@ -1508,16 +1509,10 @@ final class DictationPanelController {
         }
     }
 
-    func waitForCardToClose() async {
-        await transitionTask?.value
-    }
-
     func showTranscribing() {
-        previewPauseTask?.cancel()
-        previewPauseTask = nil
         resetClocks()
         state.levels = [Float](repeating: 0, count: DictationSpectrum.barCount)
-        guard !state.transcript.isEmpty, !state.previewPaused, state.animatesTranscript, animatesTransitions else {
+        guard !state.transcript.isEmpty, state.animatesTranscript, animatesTransitions else {
             beginProcessing()
             return
         }
@@ -1525,9 +1520,13 @@ final class DictationPanelController {
         withAnimation(.easeInOut(duration: duration)) { state.foldingCard = true }
         transitionTask = Task { [weak self] in
             do { try await Task.sleep(for: .seconds(duration + Theme.Duration.dictationCardToProcessing)) } catch { return }
-            guard let self else { return }
+            guard let self, !Task.isCancelled else { return }
             transitionTask = nil
             beginProcessing()
+            if let pendingDismissal {
+                self.pendingDismissal = nil
+                collapsePill(onDismiss: pendingDismissal)
+            }
         }
     }
 
@@ -1578,9 +1577,6 @@ final class DictationPanelController {
         cancelTransition()
         stopWatchingForEscape()
         resetClocks()
-        previewPauseTask?.cancel()
-        previewPauseTask = nil
-        state.previewPaused = false
         state.transcript = ""
         state.remainingSeconds = nil
         panel?.stopObservingPlacementChanges()

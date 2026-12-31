@@ -1,5 +1,6 @@
 import CoreML
 import Foundation
+import Synchronization
 
 final class ParakeetRecognizer {
     private let preprocessor: MLModel
@@ -10,19 +11,47 @@ final class ParakeetRecognizer {
     private let blank: Int
     private static let windowSamples = 240_000
 
+    private final class ModelLoad: Sendable {
+        private let result = Mutex<Result<MLModel, Error>?>(nil)
+        private let load: @Sendable () throws -> MLModel
+
+        init(_ load: @escaping @Sendable () throws -> MLModel) { self.load = load }
+
+        func run() {
+            result.withLock { $0 = Result { try load() } }
+        }
+
+        func take() throws -> sending MLModel {
+            try result.withLock { value in
+                let loaded = value
+                value = nil
+                guard let loaded else { throw DictationInferenceError.incompatibleModel }
+                return try loaded.get()
+            }
+        }
+    }
+
     init(directory: URL, model: DictationModel) throws {
         guard let configuration = model.parakeetConfiguration else {
             throw DictationInferenceError.incompatibleModel
         }
-        preprocessor = try DictationTensor.load("Preprocessor", at: directory, units: .cpuOnly)
-        encoder = try DictationTensor.load(
-            configuration.encoder, at: directory,
-            units: configuration.encoderUsesGPU ? .cpuAndGPU : .cpuAndNeuralEngine,
-            function: configuration.encoderFunction)
-        decoder = try DictationTensor.load("Decoder", at: directory, units: .cpuAndNeuralEngine)
-        joint = try DictationTensor.load(
-            configuration.joint,
-            at: directory, units: .cpuAndNeuralEngine)
+        let preprocessing = ModelLoad { try DictationTensor.load("Preprocessor", at: directory, units: .cpuOnly) }
+        let encoding = ModelLoad {
+            try DictationTensor.load(
+                configuration.encoder, at: directory,
+                units: configuration.encoderUsesGPU ? .cpuAndGPU : .cpuAndNeuralEngine,
+                function: configuration.encoderFunction)
+        }
+        let decoding = ModelLoad { try DictationTensor.load("Decoder", at: directory, units: .cpuAndNeuralEngine) }
+        let decision = ModelLoad {
+            try DictationTensor.load(configuration.joint, at: directory, units: .cpuAndNeuralEngine)
+        }
+        let loads = [encoding, preprocessing, decoding, decision]
+        DispatchQueue.concurrentPerform(iterations: loads.count) { loads[$0].run() }
+        preprocessor = try preprocessing.take()
+        encoder = try encoding.take()
+        decoder = try decoding.take()
+        joint = try decision.take()
         let pieces = try JSONDecoder().decode(
             [String: String].self,
             from: Data(contentsOf: directory.appendingPathComponent("parakeet_vocab.json")))
@@ -82,9 +111,10 @@ final class ParakeetRecognizer {
     }
 
     private func decode(_ samples: ArraySlice<Float>) throws -> [(text: String, frame: Int)] {
-        let audio = try DictationTensor.zeros([1, Self.windowSamples])
+        let audio = try MLMultiArray(shape: [1, NSNumber(value: Self.windowSamples)], dataType: .float32)
         audio.withUnsafeMutableBufferPointer(ofType: Float.self) { buffer, _ in
-            for (index, sample) in samples.enumerated() { buffer[index] = sample }
+            _ = buffer.update(from: samples)
+            buffer[samples.count...].update(repeating: 0)
         }
         let mel = try DictationTensor.predict(
             preprocessor,

@@ -40,6 +40,13 @@ struct PaletteBottomBar: View {
         vm.mode == .uninstall ? Theme.Colors.destructive : .primary
     }
 
+    private var menuTitle: String {
+        if vm.mode == .clipboard, let files = vm.clipboardFiles {
+            return String(localized: "\(files.ids.count) selected")
+        }
+        return vm.mode.featureTitle
+    }
+
     @ViewBuilder private var appMenuButton: some View {
         if vm.mode == .launcher {
             MenuCircleButton(action: onAppMenu)
@@ -55,7 +62,7 @@ struct PaletteBottomBar: View {
                             name: vm.mode.systemImage,
                             size: metrics.size.barButtonHeight - metrics.spacing.md)
                     }
-                    Text(vm.mode.featureTitle)
+                    Text(menuTitle)
                         .font(metrics.typography.bar)
                         .foregroundStyle(Theme.Colors.textSecondary)
                         .lineLimit(1)
@@ -64,7 +71,7 @@ struct PaletteBottomBar: View {
             .padding(metrics.spacing.xs)
             .frame(height: metrics.size.barButtonHeight + metrics.spacing.xs * 2)
             .frosted(in: Capsule())
-            .accessibilityLabel(Text("\(vm.mode.featureTitle), menu"))
+            .accessibilityLabel(Text("\(menuTitle), menu"))
         }
     }
 

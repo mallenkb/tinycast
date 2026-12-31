@@ -26,7 +26,7 @@ enum SettingsAction: Codable, Sendable {
     case reloadCalendar
     case setDictationEnabled(Bool)
     case cancelDictationSetup
-    case cancelHexDownload
+    case cancelCleanupDownload(DictationCleanupModel.Variant)
     case removeCorrection(DictationCorrection)
     case downloadDictationModel(DictationModel)
     case removeDictationModel(DictationModel)

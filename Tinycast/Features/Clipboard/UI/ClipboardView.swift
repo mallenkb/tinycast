@@ -16,6 +16,27 @@ struct ClipboardList: View {
     let onDropped: () -> Void
     var rowSymbolName: String?
     @Environment(ClipboardStore.self) private var store
+    @Environment(PaletteState.self) private var palette
+
+    private func fileSelection(for item: ClipboardItem) -> RowMultiSelection? {
+        guard item.filePath != nil, palette.mode == .clipboard else { return nil }
+        return RowMultiSelection(isGrouped: palette.clipboardFiles?.ids.contains(item.id) == true) {
+            palette.modifyClipboardFiles(item, in: results, modifiers: $0)
+        }
+    }
+
+    private func dragItems(for item: ClipboardItem) -> [RowDragItem] {
+        guard let group = palette.clipboardFiles, group.ids.contains(item.id) else {
+            return onDragPayload(item).map { [$0.dragItem] } ?? []
+        }
+        var items: [RowDragItem] = []
+        for row in results where group.ids.contains(row.id) {
+            // Refuse the whole drag if a file disappeared so the drop can't silently omit it.
+            guard row.filePath != nil, let payload = onDragPayload(row) else { return [] }
+            items.append(payload.dragItem)
+        }
+        return items.count == group.ids.count ? items : []
+    }
 
     private enum Row: Identifiable {
         case header(String)
@@ -61,8 +82,9 @@ struct ClipboardList: View {
                         case .header(let title):
                             SectionHeader(title: title, isFirst: row.id == rows.first?.id)
                         case .item(let item, let slot):
+                            let multiSelection = fileSelection(for: item)
                             ClipboardRow(
-                                item: item, selected: item.id == selectedID,
+                                item: item, selected: item.id == selectedID || multiSelection?.isGrouped == true,
                                 imageURL: store.imageURL(for: item),
                                 ownsImage: store.ownsImage(of: item), slot: slot,
                                 symbolName: rowSymbolName
@@ -77,8 +99,8 @@ struct ClipboardList: View {
                                     onSelect(item)
                                     onActivate()
                                 },
-                                drag: RowDrag(
-                                    item: { onDragPayload(item)?.dragItem }, dropped: onDropped)
+                                drag: RowDrag(items: { dragItems(for: item) }, dropped: onDropped),
+                                multiSelection: multiSelection
                             )
                         }
                     }
@@ -180,6 +202,7 @@ private struct ClipboardRow: View {
                 .fill(fill)
         )
         .armedHover($hovered)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var previewText: String {

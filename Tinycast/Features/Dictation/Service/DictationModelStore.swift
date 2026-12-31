@@ -14,6 +14,8 @@ final class DictationModelStore {
     @ObservationIgnored private var worker: DictationWorker?
     @ObservationIgnored private var stoppingWorker: (worker: DictationWorker, task: Task<Void, Never>)?
     @ObservationIgnored private var recordingModel: DictationModel?
+    @ObservationIgnored private var readyModel: DictationModel?
+    @ObservationIgnored private var preview: (audio: [Float], language: String?, result: DictationRecognition)?
     @ObservationIgnored private var preparation: (model: DictationModel, task: Task<Void, Never>)?
     @ObservationIgnored private var releaseTask: Task<Void, Never>?
     @ObservationIgnored private var idleRelease: DictationIdleRelease
@@ -102,6 +104,7 @@ final class DictationModelStore {
             task.cancel()
         }
         installedModels.insert(model)
+        if readyModel == model { prepareModelIfNeeded() }
     }
 
     func cancelDownload() {
@@ -128,25 +131,44 @@ final class DictationModelStore {
         installedModels.remove(model)
     }
 
+    func prepareForUse(_ selected: DictationModel?) {
+        readyModel = idleRelease == .afterDictation || selected != .ultra ? nil : selected
+        guard recordingModel == nil, !transcribing else { return }
+        if let preparation, preparation.model != readyModel { preparation.task.cancel() }
+        if let loadedModel, loadedModel != selected { scheduleRelease(immediately: true) }
+        prepareModelIfNeeded()
+    }
+
+    func releaseIfIdle() {
+        guard recordingModel == nil, !transcribing else { return }
+        readyModel = nil
+        preparation?.task.cancel()
+        scheduleRelease(immediately: true)
+    }
+
     func beginRecording(_ model: DictationModel) {
+        preview = nil
         recordingModel = model
         releaseTask?.cancel()
         releaseTask = nil
-        prepareRecordingModelIfNeeded()
+        prepareModelIfNeeded()
     }
 
     func endRecording() {
+        preview = nil
         guard recordingModel != nil else { return }
         recordingModel = nil
         preparation?.task.cancel()
         scheduleRelease()
     }
 
-    private func prepareRecordingModelIfNeeded() {
-        guard let model = recordingModel, loadedModel != model, preparation == nil,
+    var isPreparing: Bool { preparation != nil }
+
+    private func prepareModelIfNeeded() {
+        guard let model = recordingModel ?? readyModel, loadedModel != model, preparation == nil,
             !transcribing, removing != model, isInstalled(model)
         else { return }
-        let task = Task { [weak self] in
+        let task = Task(priority: recordingModel == nil ? .utility : .userInitiated) { [weak self] in
             guard let self else { return }
             await prepare(model)
         }
@@ -156,7 +178,7 @@ final class DictationModelStore {
     private func prepare(_ model: DictationModel) async {
         defer {
             preparation = nil
-            if Task.isCancelled { prepareRecordingModelIfNeeded() }
+            if Task.isCancelled { prepareModelIfNeeded() }
             scheduleRelease()
         }
         guard !Task.isCancelled else { return }
@@ -167,6 +189,13 @@ final class DictationModelStore {
             try await worker.prepare(request)
             try Task.checkCancellation()
             loadedModel = model
+            if recordingModel == nil, readyModel == model {
+                let silence = [Float](repeating: 0, count: DictationWire.sampleRate / 4)
+                let warmup = DictationWire.Request(
+                    id: UUID(), model: model, directory: directory(for: model),
+                    sampleCount: silence.count, language: nil)
+                _ = try await worker.transcribe(silence, request: warmup, purpose: .preview, onReady: {})
+            }
         } catch {
             await stopWorker()
         }
@@ -179,6 +208,11 @@ final class DictationModelStore {
         try Task.checkCancellation()
         guard !transcribing, removing != model else { throw Failure.busy }
         guard isInstalled(model) else { throw Failure.notInstalled }
+        if purpose == .final, model == .ultra, recordingModel == model,
+            let preview, preview.language == language, preview.audio == samples
+        {
+            return preview.result
+        }
         releaseTask?.cancel()
         releaseTask = nil
         transcribing = true
@@ -204,6 +238,9 @@ final class DictationModelStore {
                 self.loadedModel = model
             }
             recognition.text = recognition.text.trimmingCharacters(in: .whitespacesAndNewlines)
+            if purpose == .preview, model == .ultra, recordingModel == model, !recognition.text.isEmpty {
+                preview = (samples, language, recognition)
+            }
             return recognition
         } catch {
             if !purpose.survivesCancellation || !worker.isUsable { await stopWorker() }
@@ -234,6 +271,8 @@ final class DictationModelStore {
     }
 
     func stop() async {
+        preview = nil
+        readyModel = nil
         recordingModel = nil
         releaseTask?.cancel()
         releaseTask = nil
@@ -245,6 +284,8 @@ final class DictationModelStore {
     }
 
     func prepareForTermination() {
+        preview = nil
+        readyModel = nil
         recordingModel = nil
         releaseTask?.cancel()
         preparation?.task.cancel()
@@ -252,11 +293,11 @@ final class DictationModelStore {
         worker?.terminate()
     }
 
-    private func scheduleRelease() {
+    private func scheduleRelease(immediately: Bool = false) {
         releaseTask?.cancel()
         releaseTask = nil
         guard worker != nil, recordingModel == nil, preparation == nil, !transcribing,
-            let delay = idleRelease.delay
+            let delay = immediately ? Duration.zero : idleRelease.delay
         else { return }
         releaseTask = Task { [weak self] in
             if delay > .zero {

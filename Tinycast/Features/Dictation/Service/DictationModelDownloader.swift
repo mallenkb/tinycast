@@ -21,23 +21,26 @@ enum DictationModelDownloader {
         let session = makeSession(protocolClasses: protocolClasses)
         defer { session.invalidateAndCancel() }
         try await install(destination: destination, using: session, onProgress: onProgress) {
-            if let weights = model.tsttWeights {
-                let root = baseURL ?? URL(string: "https://github.com/")!
-                let path = "\(model.repository)/releases/download/\(model.revision)/\(weights.filename)"
-                let file = File(
-                    path: weights.filename, type: "file", size: weights.bytes, lfs: .init(oid: weights.sha256))
-                return [(file, root.appending(path: path))]
+            let github = model.family == .tstt
+            let base = baseURL ?? URL(string: github ? "https://github.com/" : "https://huggingface.co/")!
+            let filesToDownload = model.pinnedFiles
+            if !filesToDownload.isEmpty {
+                let route = github ? "releases/download" : "resolve"
+                let directory = base.appending(path: "\(model.repository)/\(route)/\(model.revision)")
+                return filesToDownload.map { weights in
+                    let file = File(path: weights.filename, type: "file", size: weights.bytes, lfs: .init(oid: weights.sha256))
+                    return (file, directory.appending(path: weights.filename))
+                }
             }
-            let baseURL = baseURL ?? URL(string: "https://huggingface.co/")!
             var files = try await manifest(
                 repository: model.repository, revision: model.revision,
-                components: model.components, baseURL: baseURL, using: session)
+                components: model.components, baseURL: base, using: session)
             if model.isQwen {
                 files += try await manifest(
                     repository: "Qwen/Qwen3-ASR-0.6B",
                     revision: "5eb144179a02acc5e5ba31e748d22b0cf3e303b0",
                     components: ["vocab.json", "merges.txt"],
-                    baseURL: baseURL, using: session)
+                    baseURL: base, using: session)
             }
             return files
         }

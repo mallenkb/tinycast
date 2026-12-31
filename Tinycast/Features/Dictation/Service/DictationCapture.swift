@@ -85,6 +85,11 @@ final class DictationCapture {
         return await active.recentSamples(seconds: seconds)
     }
 
+    func samples(from start: Int, limit: Int, fallback: Int) async -> (start: Int, samples: [Float]) {
+        guard let active else { return (start, []) }
+        return await active.samples(from: start, limit: limit, fallback: fallback)
+    }
+
     func nextSegment(after start: Int) async -> (end: Int, samples: [Float])? {
         guard let active else { return nil }
         return await active.nextSegment(after: start)
@@ -152,6 +157,10 @@ private struct CaptureSessionBox: @unchecked Sendable {
     }
 
     @concurrent func recentSamples(seconds: Int) async -> [Float] { collector.recentSamples(seconds: seconds) }
+
+    @concurrent func samples(from start: Int, limit: Int, fallback: Int) async -> (start: Int, samples: [Float]) {
+        collector.samples(from: start, limit: limit, fallback: fallback)
+    }
 
     @concurrent func nextSegment(after start: Int) async -> (end: Int, samples: [Float])? {
         collector.nextSegment(after: start)
@@ -265,6 +274,14 @@ private final class AudioCollector: NSObject, AVCaptureAudioDataOutputSampleBuff
 
     func recentSamples(seconds: Int) -> [Float] {
         queue.sync { Array(samples.suffix(DictationWire.sampleRate * seconds)) }
+    }
+
+    /// Returns the last `fallback` samples instead when more than `limit` have built up since `start`.
+    func samples(from start: Int, limit: Int, fallback: Int) -> (start: Int, samples: [Float]) {
+        queue.sync {
+            let first = samples.count - start > limit ? samples.count - fallback : min(start, samples.count)
+            return (first, Array(samples[first...]))
+        }
     }
 
     func nextSegment(after start: Int) -> (end: Int, samples: [Float])? {

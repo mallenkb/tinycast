@@ -127,6 +127,10 @@ struct DictationTest {
         check(nano.folderName, "cohere-nano")
         check(DictationModel.tsttTiny.title, "tstt · Tiny")
         check(DictationModel.tsttAccurate.title, "tstt · Accurate")
+        check(DictationModel.tinyASR.title, "TinyASR · INT4")
+        check(DictationModel.whisperBase.title, "whisper.blood · base.en")
+        precondition(DictationModel.tinyASR.requiredFiles == ["models/en-es-it-pt.tzf.gz", "models/silero_vad.onnx.gz"])
+        precondition(DictationModel.whisperBase.requiredFiles == ["ggml-base.en.bin"])
         for family in DictationModel.Family.allCases {
             guard DictationModel.allCases.contains(where: { $0.family == family }) else {
                 fatalError("Every engine should expose at least one model")
@@ -139,7 +143,7 @@ struct DictationTest {
                 fatalError("Model installation metadata is incomplete")
             }
             if model.family == .tstt {
-                guard let weights = model.tsttWeights, model.revision == "v0.2.0",
+                guard let weights = model.pinnedFiles.first, model.revision == "v0.2.0",
                     model.repository == "spelabs-ai/tstt", model.isEnglishOnly, model.supportsLivePreview,
                     model.requiredFiles == [weights.filename], weights.sha256.count == 64,
                     weights.sha256.allSatisfy(\.isHexDigit), weights.bytes > 0,
@@ -148,7 +152,13 @@ struct DictationTest {
                 continue
             }
             precondition(model.revision.count == 40)
-            if let configuration = model.parakeetConfiguration {
+            if model == .tinyASR || model == .whisperBase {
+                precondition(model.isEnglishOnly && model.supportsLivePreview && model.family.defaultModel == model)
+                precondition(model.pinnedFiles.count == model.requiredFiles.count)
+                precondition(model.pinnedFiles.allSatisfy {
+                    $0.bytes > 0 && $0.sha256.count == 64 && $0.sha256.allSatisfy(\.isHexDigit)
+                })
+            } else if let configuration = model.parakeetConfiguration {
                 guard model.family == .parakeet || model.family == .fluidSpeech,
                     configuration.blankToken == (model == .v2 ? 1024 : 8192),
                     configuration.encoderUsesGPU == (model == .redux),

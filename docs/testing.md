@@ -177,6 +177,7 @@ If a change touches anything in the right column, the harness on the left is man
 | `dictation-correction-test` | Correction scenarios end to end through detection, the learning policy, session timing, insertion anchors and the store |
 | `dictation-field-test` | Composer rebinding and teardown, field-scoped cancellation, queued insertion, correction persistence, and the next dictation. Uses synthetic capture and real AppKit editors. |
 | `dictation-cue-test` | System dictation sound paths, stop-before-play ordering and missing resources, without playing audio |
+| `dictation-preview-test` | Live preview guesses, settled words, corrections, punctuation, bounded history and where the audio window is cut |
 | `dictation-inference-test` | Dictation byte BPE, Fourier/mel features and non-overlapping audio chunks; no downloaded models |
 | `dictation-worker-test` | Dictation's framed channel, worker reuse/switching, removal, cancellation and broken pipes with a fixture helper |
 | `fallback-test` | `Launcher/Model/Fallback.swift`, plus the `CommandID` and `Quicklink` ids it is built from |

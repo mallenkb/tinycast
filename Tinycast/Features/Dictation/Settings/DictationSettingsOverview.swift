@@ -1,7 +1,7 @@
 import SwiftUI
 
 enum DictationSettingsPage: CaseIterable {
-    case home, shortcuts, history, speech, cleanup, apps, transforms, dictionary, appearance, models
+    case home, shortcuts, history, speech, cleanup, apps, transforms, dictionary, appearance
 
     var title: LocalizedStringResource {
         switch self {
@@ -12,7 +12,6 @@ enum DictationSettingsPage: CaseIterable {
         case .transforms: "After dictation"
         case .dictionary: "Dictionary"
         case .appearance: "Indicator & feedback"
-        case .models: "Speech recognition"
         }
     }
 
@@ -27,12 +26,11 @@ enum DictationSettingsPage: CaseIterable {
         case .transforms: .dictationTransforms
         case .dictionary: .dictationDictionary
         case .appearance: .dictationOutput
-        case .models: .dictationModel
         }
     }
 
     static func page(for target: SettingsTarget) -> Self {
-        if target.anchor == .dictationMemory { return .models }
+        if target.anchor == .dictationModel || target.anchor == .dictationMemory { return .speech }
         return allCases.first { $0.anchor == target.anchor } ?? .home
     }
 }
@@ -41,12 +39,13 @@ struct DictationSettingsOverview: View {
     @Environment(AppSettings.self) private var settings
     @Environment(DictationWritingCoordinator.self) private var writing
     @Environment(DictationCoordinator.self) private var coordinator
-    let microphone: String
     let open: (DictationSettingsPage) -> Void
 
     var body: some View {
         Section("Voice & text") {
-            DictationSettingsLink(page: .speech, open: open, symbol: "mic", subtitle: speechSummary) {
+            DictationSettingsLink(page: .speech, open: open, symbol: "mic") {
+                Text(verbatim: speechModelTitle).lineLimit(1)
+                Text(verbatim: "•")
                 Text(DictationCleanupLevelPicker.title(settings.dictationCleanupMode))
                 if settings.dictationSmartCleanup && writing.selectedLocalModel == .hexV31 {
                     Text(verbatim: "·")
@@ -75,9 +74,8 @@ struct DictationSettingsOverview: View {
         }
     }
 
-    private var speechSummary: String {
-        let name = settings.dictationUsesApple ? String(localized: "Apple Dictation") : settings.dictationModel.title
-        return "\(name) · \(microphone)"
+    private var speechModelTitle: String {
+        settings.dictationUsesApple ? String(localized: "Apple Dictation") : settings.dictationModel.title
     }
 
     private var transformSummary: String {
@@ -94,7 +92,6 @@ struct DictationSettingsLink<Trailing: View>: View {
     let page: DictationSettingsPage
     let open: (DictationSettingsPage) -> Void
     var symbol: String?
-    var subtitle: String?
     @ViewBuilder let trailing: () -> Trailing
 
     var body: some View {
@@ -108,13 +105,7 @@ struct DictationSettingsLink<Trailing: View>: View {
                         .frame(width: SettingsListMetrics.iconSize)
                         .accessibilityHidden(true)
                 }
-                VStack(alignment: .leading, spacing: Theme.Spacing.xxs) {
-                    Text(page.title).fontWeight(subtitle == nil ? .regular : .semibold)
-                    if let subtitle {
-                        Text(verbatim: subtitle).font(.subheadline).foregroundStyle(.secondary).lineLimit(1)
-                    }
-                }
-                .layoutPriority(1)
+                Text(page.title).layoutPriority(1)
                 Spacer()
                 HStack(spacing: Theme.Spacing.xs) { trailing() }
                     .foregroundStyle(.secondary)
@@ -129,29 +120,31 @@ struct DictationSettingsLink<Trailing: View>: View {
     }
 }
 
-struct DictationModelSheet<Rows: View, Actions: View>: View {
-    let title: LocalizedStringResource
-    @Binding var query: String
-    @Binding var isPresented: Bool
-    @ViewBuilder let rows: () -> Rows
-    @ViewBuilder let actions: () -> Actions
+struct DictationTabButton: View {
+    let title: LocalizedStringKey
+    let symbol: String
+    let selected: Bool
+    let select: () -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Theme.Spacing.lg) {
-            Text(title).font(.headline)
-            TextField("Find a model", text: $query)
-            ScrollView {
-                VStack(spacing: Theme.Spacing.sm) { rows() }
+        Button {
+            if !selected { select() }
+        } label: {
+            HStack(spacing: Theme.Spacing.sm) {
+                Image(systemName: symbol).accessibilityHidden(true)
+                Text(title)
             }
-            HStack {
-                actions()
-                Spacer()
-                Button("Done") { isPresented = false }.keyboardShortcut(.defaultAction)
-            }
+            .font(.body.weight(.medium))
+            .foregroundStyle(selected ? Color.primary : Color.secondary)
+            .frame(minWidth: 0, maxWidth: .infinity)
+            .padding(.vertical, Theme.Spacing.dictationTabVertical)
+            .background(
+                selected ? Theme.Colors.dictationTabSelection : Color.clear,
+                in: RoundedRectangle(cornerRadius: Theme.Radius.dictationTab))
+            .contentShape(Rectangle())
         }
-        .padding(Theme.Spacing.xl)
-        .frame(minWidth: 460, idealWidth: 500, minHeight: 340, idealHeight: 390)
-        .onExitCommand { isPresented = false }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 

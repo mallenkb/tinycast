@@ -528,10 +528,16 @@ that would never fire. It declines the right button in `hitTest`, the mirror of 
 `RightClickCatcher` does with the left one — an overlay that answers every event would sit on top of
 the actions catcher and silently swallow the menu.
 
-**The payload resolves on mouse-down, not on every row render.**
-`ClipboardCoordinator.dragPayload` stats the file first, so a vanished one raises the HUD rather
-than handing another app a dead path, the same answer Reveal and Open give. That is one stat per
-drag instead of one per row per frame.
+**Only referenced files can be dragged together.** ⌘-click toggles a file and ⇧-click selects
+a range, skipping text, links and captured images. ⌘⇧-click adds a range. ⌘A selects the files
+in the current results. The footer shows the count, while the preview and single-entry commands
+follow the focused row. Escape returns to that row. A plain press on a grouped row keeps the
+group until mouse-up so a drag can start from any member.
+
+**The payload resolves when the pointer crosses the drag threshold.**
+`ClipboardCoordinator.dragPayload` checks that each file still exists. A missing file raises
+the HUD and cancels the entire drag. AppKit gets a separate file URL for each selected row
+in list order, all in one copy-only session with a stacked preview.
 
 **Previews are drawn, never snapshotted.** SwiftUI renders into layers, so `cacheDisplay` on the row
 returns a transparent bitmap and the drag carries nothing the eye can follow. A file uses the row

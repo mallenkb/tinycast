@@ -50,7 +50,13 @@ enum DictationHelper {
                     do {
                         recognizer = try Signposts.interval("Dictation helper load") {
                             try autoreleasepool { () throws -> any DictationRecognizer in
-                                if let weights = request.model.tsttWeights {
+                                if request.model == .tinyASR {
+                                    return try TinyASRRecognizer(directory: request.directory)
+                                }
+                                if request.model == .whisperBase {
+                                    return try WhisperBloodRecognizer(directory: request.directory)
+                                }
+                                if request.model.family == .tstt, let weights = request.model.pinnedFiles.first {
                                     return try TSTTRecognizer(file: request.directory.appending(path: weights.filename))
                                 }
                                 if request.model == .cohereNano {

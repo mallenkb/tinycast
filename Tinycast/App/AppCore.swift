@@ -446,6 +446,11 @@ final class AppCore {
     }
 
     func start(launchedByUser: Bool) {
+        memoryReclaimer.onPressure = { [weak self] in
+            guard let self, settings.dictationEnabled else { return }
+            dictationModels.releaseIfIdle()
+            dictationCleanup.releaseIfIdle()
+        }
         memoryReclaimer.start()
         clipboardStore.setTextSearchActive(false)
         clipboardStore.onSearchResultsChanged = { [weak self] query, previous, current in
@@ -561,11 +566,15 @@ final class AppCore {
             snippetListener.healthTicker = healthTicker
 
             hotKeys.dictationEnabled = settings.dictationEnabled
+            if settings.dictationEnabled { prepareDictationModels() }
             dictationCoordinator.onRecordingStarted = { [weak self] targetBundleID, capturePID in
                 self?.dictationWriting.beginRecording(targetBundleID: targetBundleID, capturePID: capturePID)
             }
             dictationCoordinator.onStableTranscript = { [weak self] text, isEnglish in
                 self?.dictationWriting.prepareStableTranscript(text, isEnglish: isEnglish)
+            }
+            dictationCoordinator.onSettledPreview = { [weak self] text, isEnglish in
+                self?.dictationWriting.preparePreview(text, isEnglish: isEnglish)
             }
             dictationCoordinator.onRecordingEnded = { [weak self] in
                 self?.dictationWriting.endRecording()

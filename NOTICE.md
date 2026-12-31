@@ -56,6 +56,17 @@ license. The optional Tiny and Accurate models are SPE Labs' int8 conversions of
 [Parakeet TDT-CTC 110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) under CC BY 4.0.
 The app includes `tstt-LICENSE.txt` and `tstt-MODELS-LICENSE.txt` with attribution and conversion details.
 
+The helper links [TinyASR](https://github.com/dkaraush/tinyasr/tree/c2e03f26442ab2e4b9e14c3919a85eede2f86d84)
+under Apache 2.0. The [Telegram TinyASR model pack](https://huggingface.co/TelegramMessenger/TinyASR)
+uses the same license. Training data includes [ESPnet YODAS v3](https://huggingface.co/datasets/espnet/yodas3)
+under CC BY 3.0. [Silero VAD](https://github.com/snakers4/silero-vad) uses the MIT license.
+See `TinyASR-LICENSE.txt` and `Silero-VAD-LICENSE.txt`.
+
+The helper includes [whisper.blood](https://github.com/Heman10x-NGU/whisper.blood/tree/9d2bb14a1a004902de43393d4eced2e2a5d3d0c3)
+with a change to accept PCM from a pipe. The optional base.en download uses
+[OpenAI Whisper](https://github.com/openai/whisper) weights in [GGML format](https://huggingface.co/ggerganov/whisper.cpp).
+See `whisper-blood-LICENSE.txt`, `whisper-blood-THIRD-PARTY.txt` and `Whisper-LICENSE.txt` for MIT notices.
+
 Optional downloads include NVIDIA Parakeet TDT V2 and V3, Moondream's Parakeet Ultra and Redux,
 Fermion Research's Phonon-2, and Qwen3-ASR (Apache 2.0). Moondream's models and Phonon-2 derive
 from NVIDIA Parakeet V3. Phonon-2 retrains and quantizes those weights for English. NVIDIA's models
@@ -285,6 +296,29 @@ and Moondream Parakeet Ultra. Mini uses FluidInference’s audio preprocessor.
    See the License for the specific language governing permissions and
    limitations under the License.
 ```
+
+## Dictation model marks
+
+The speech and cleanup pickers use monochrome templates of the publishers' SVG marks.
+Tinycast extracts the foreground artwork, omits backgrounds and wordmarks, and adjusts
+the view boxes for small icons. The marks identify the model family or underlying model.
+They belong to their respective owners. Their use does not imply endorsement.
+
+| Model or family | Source |
+| --- | --- |
+| Parakeet, including the Ultra and Redux derivatives | [NVIDIA eye mark](https://www.nvidia.com/content/dam/en-zz/Solutions/about-nvidia/nvidia-brochure/images/nvidia-logo-black.svg) |
+| Phonon-2 | [Fermion Research](https://www.fermionresearch.com/images/brand/newlogo.svg) |
+| Fluid Speech | [FluidVoice](https://fluidvoice.com/fluid/app/logo.svg) |
+| Qwen | [QwenLM](https://github.com/QwenLM/qwen-code/blob/f36ce0fa756b3aead6b6fd66fcb5d717442b166c/packages/web-templates/src/export-html/src/favicon.svg) |
+| Cohere Transcribe | [Cohere](https://cohere.com/logo_mobile_dark.svg) |
+| tstt | [SPE Labs](https://spelabs.ai/assets/favicon.svg) |
+| TinyASR | [Telegram](https://telegram.org/img/website_icon.svg) |
+| Whisper weights used by whisper.blood | [OpenAI](https://openai.com/favicon.svg) |
+| Hex | [Anomaly](https://github.com/anomalyco/hex/blob/421dd08c7b7ecb4c3ff3ed0fd815e7a25d5e32cc/site/public/favicon.svg) |
+| Emberon-2 | [Promethic Labs](https://www.promethic.xyz/logo.svg) |
+| S1-mini and its S1-ASR-Cleanup fine-tune | [Superwhisper](https://superwhisper.com/downloads/presskit/superwhisper-logo.svg) |
+
+Apple Dictation and Apple Intelligence use the system-provided `apple.logo` symbol.
 
 ## Brand marks — `Tinycast/Assets.xcassets/AIBrand*.imageset`
 

@@ -133,6 +133,7 @@ final class DictationCleanupModel {
     @ObservationIgnored private var hexRetryAfter: ContinuousClock.Instant?
     @ObservationIgnored private var hexInstall: Task<Void, Never>?
     @ObservationIgnored private var hexIdle: DictationIdleRelease = .never
+    @ObservationIgnored private var s1Idle: DictationIdleRelease = .afterDictation
 
     func setHexIdleRelease(_ policy: DictationIdleRelease) {
         hexIdle = policy
@@ -230,6 +231,7 @@ final class DictationCleanupModel {
         if FileManager.default.fileExists(atPath: destination.path) { try FileManager.default.removeItem(at: destination) }
         try FileManager.default.moveItem(at: temporary, to: destination)
         installed.insert(variant)
+        if variant == .s1Mini { prepareS1IfNeeded() }
     }
 
     @concurrent private static func installHex(archive: URL, destination: URL) async throws {
@@ -315,6 +317,26 @@ final class DictationCleanupModel {
         isInstalled(variant) ? nil : String(localized: "Download \(variant.name) to use this engine.")
     }
 
+    func setS1IdleRelease(_ policy: DictationIdleRelease) {
+        s1Idle = policy
+        if server?.variant == .s1Mini, recordingVariant == nil, !busy {
+            releaseAfterRecording = true
+            releaseWhenUnused()
+        }
+        prepareS1IfNeeded()
+    }
+
+    private func prepareS1IfNeeded() {
+        guard s1Idle == .never, recordingVariant == nil, !busy, isInstalled(.s1Mini) else { return }
+        warmServer(.s1Mini)
+    }
+
+    func releaseIfIdle() {
+        guard recordingVariant == nil, !busy else { return }
+        warmupTask?.cancel()
+        stopProcess()
+    }
+
     func beginRecording(_ variant: Variant) {
         recordingVariant = variant
         idleTask?.cancel()
@@ -324,9 +346,17 @@ final class DictationCleanupModel {
             prepareHex()
             return
         }
+        warmServer(variant)
+    }
+
+    private func warmServer(_ variant: Variant) {
+        if ready, server?.variant == variant, server?.process.isRunning == true { return }
+        warmupTask?.cancel()
         warmupTask = Task(priority: .utility) { [weak self] in
             guard let self, !Task.isCancelled, !busy, isInstalled(variant) else { return }
-            _ = try? await launch(variant)
+            let session = Self.makeSession()
+            defer { session.invalidateAndCancel() }
+            _ = try? await start(variant, session: session)
         }
     }
 
@@ -386,14 +416,17 @@ final class DictationCleanupModel {
         request.httpMethod = "POST"
         request.setValue("Bearer " + server.key, forHTTPHeaderField: "Authorization")
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
-        request.httpBody = try JSONSerialization.data(withJSONObject: [
+        var payload: [String: Any] = [
             "messages": [
                 ["role": "system", "content": instructions],
                 ["role": "user", "content": text]
             ],
             "temperature": 0, "max_tokens": maxOutputTokens, "stream": false,
             "chat_template_kwargs": ["enable_thinking": false]
-        ])
+        ]
+        // Reusing a previous prompt can change S1-mini's output with its quantized cache.
+        if server.variant == .s1Mini { payload["cache_prompt"] = false }
+        request.httpBody = try JSONSerialization.data(withJSONObject: payload)
         let (data, response) = try await session.data(for: request)
         try Task.checkCancellation()
         guard self.server?.process === server.process else { throw CancellationError() }
@@ -468,25 +501,19 @@ final class DictationCleanupModel {
         idleTask?.cancel()
         idleTask = nil
         guard recordingVariant == nil, !busy else { return }
+        let policy: DictationIdleRelease
         if hexActive && server == nil {
-            releaseAfterRecording = false
-            guard let delay = hexIdle.delay else { return }
-            if delay == .zero { stopProcess(); return }
-            idleTask = Task { [weak self] in
-                do { try await Task.sleep(for: delay) } catch { return }
-                guard let self, recordingVariant == nil, !busy else { return }
-                stopProcess()
-            }
-            return
+            policy = hexIdle
+        } else if releaseAfterRecording {
+            policy = server?.variant == .s1Mini ? s1Idle : .afterDictation
+        } else {
+            policy = .oneMinute
         }
-        if releaseAfterRecording {
-            releaseAfterRecording = false
-            stopProcess()
-            return
-        }
-        guard server != nil || hexActive else { return }
+        releaseAfterRecording = false
+        guard server != nil || hexActive, let delay = policy.delay else { return }
+        if delay == .zero { stopProcess(); return }
         idleTask = Task { [weak self] in
-            do { try await Task.sleep(for: .seconds(60)) } catch { return }
+            do { try await Task.sleep(for: delay) } catch { return }
             guard let self, recordingVariant == nil, !busy else { return }
             stopProcess()
         }

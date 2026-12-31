@@ -80,7 +80,13 @@ final class PalettePanel: NSPanel, AnimatedPanel {
         }
         guard modifiers == .command else { return false }
         switch character {
-        case "a": return selectAllFieldEditorText()
+        case "a":
+            if paletteState?.mode == .clipboard, !editor.hasMarkedText(),
+                onCommandShortcut?(event) == true
+            {
+                return true
+            }
+            return selectAllFieldEditorText()
         case "x" where editor.isEditable && editor.selectedRange().length > 0:
             editor.cut(nil)
         case "c" where editor.selectedRange().length > 0:

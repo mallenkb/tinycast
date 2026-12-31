@@ -146,15 +146,17 @@ struct DictationInferenceTest {
         precondition(nano.retryDelay(after: "Okay.", sampleCount: 50 * frame) == nil)
 
         let ultra = DictationPreviewStart.ultra
-        precondition(ultra.firstCheck == .milliseconds(700))
-        precondition(ultra.retryDelay(for: clear) == nil)
-        precondition(ultra.retryDelay(for: late) == .milliseconds(200))
+        let prompt = Array(room.prefix(10 * frame)) + speech(15 * frame, level: 0.2)
+        precondition(ultra.firstCheck == .milliseconds(400))
+        precondition(ultra.retryDelay(for: Array(prompt.prefix(20 * frame))) == nil)
+        precondition(ultra.retryDelay(for: prompt) == nil)
+        precondition(ultra.retryDelay(for: Array(room.prefix(25 * frame))) == .milliseconds(100))
+        precondition(ultra.retryDelay(for: late) == .milliseconds(100))
         precondition(ultra.retryDelay(for: late + speech(10 * frame, level: 0.2)) == nil)
-        precondition(ultra.retryDelay(for: room + room.prefix(10 * frame)) == .milliseconds(250))
-        precondition(ultra.retryDelay(after: "He has", sampleCount: clear.count) == nil)
-        precondition(ultra.retryDelay(after: "Here", sampleCount: clear.count) == .milliseconds(450))
-        precondition(ultra.retryDelay(after: "", sampleCount: 45 * frame) == .milliseconds(250))
-        precondition(ultra.retryDelay(after: "Here", sampleCount: 55 * frame) == nil)
+        precondition(ultra.retryDelay(for: Array(room.prefix(35 * frame)) + late.prefix(10 * frame)) == nil)
+        precondition(ultra.retryDelay(after: "Here", sampleCount: prompt.count) == nil)
+        precondition(ultra.retryDelay(after: "", sampleCount: prompt.count) == .milliseconds(100))
+        precondition(ultra.retryDelay(after: "", sampleCount: 45 * frame) == nil)
 
         let sustained = Array(room.prefix(17 * frame)) + speech(18 * frame, level: 0.2)
         let tiny = DictationPreviewStart.tsttTiny
@@ -214,6 +216,9 @@ struct DictationInferenceTest {
         }
 
         var pacing = DictationPreviewPacing()
+        precondition(pacing.ultraInterval(tentative: true, first: true) == .milliseconds(200))
+        precondition(pacing.ultraInterval(tentative: true, first: false) == .milliseconds(275))
+        precondition(pacing.ultraInterval(tentative: false, first: false) == .milliseconds(350))
         let start = ContinuousClock.now
         let room = noise(5 * second, level: 0.006, seed: &seed)
         let talking = zip(room, speech(5 * second, level: 0.2)).map { $0 + $1 }

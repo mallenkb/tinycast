@@ -244,11 +244,36 @@ targets:
         outputFiles:
           - "$(DERIVED_FILE_DIR)/tstt.h"
           - "$(DERIVED_FILE_DIR)/libtstt.a"
+      - name: Build TinyASR speech runtime
+        script: '"$SRCROOT/Scripts/build-tinyasr-runtime.sh"'
+        inputFiles:
+          - "$(SRCROOT)/Scripts/build-tinyasr-runtime.sh"
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/tinyasr.h"
+          - "$(DERIVED_FILE_DIR)/libtinyasr.a"
+      - name: Build whisper.blood speech runtime
+        script: '"$SRCROOT/Scripts/build-whisper-blood.sh"'
+        inputFiles:
+          - "$(SRCROOT)/Scripts/build-whisper-blood.sh"
+          - "$(SRCROOT)/Scripts/whisper-blood-pcm.patch"
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/TinycastWhisper"
+    postBuildScripts:
+      - name: Embed whisper.blood speech runtime
+        basedOnDependencyAnalysis: false
+        script: |
+          set -eu
+          dest="$TARGET_BUILD_DIR/$CONTENTS_FOLDER_PATH/Helpers"
+          mkdir -p "$dest"
+          install -m 755 "$DERIVED_FILE_DIR/TinycastWhisper" "$dest/TinycastWhisper"
+          if [ "$CODE_SIGNING_ALLOWED" = YES ]; then
+              codesign --force --options runtime --sign "$EXPANDED_CODE_SIGN_IDENTITY" "$dest/TinycastWhisper"
+          fi
     settings:
       base:
         SWIFT_OBJC_BRIDGING_HEADER: Tinycast/Features/Dictation/Helper/DictationBridge.h
         HEADER_SEARCH_PATHS: '$(inherited) "$(DERIVED_FILE_DIR)"'
-        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libNano.a" "$(DERIVED_FILE_DIR)/libtstt.a" -lc++ -framework Accelerate -framework Metal -framework MetalKit'
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libNano.a" "$(DERIVED_FILE_DIR)/libtstt.a" "$(DERIVED_FILE_DIR)/libtinyasr.a" -lz -lc++ -framework Accelerate -framework Metal -framework MetalKit'
         EXECUTABLE_NAME: "$(DICTATION_EXECUTABLE_NAME)"
         PRODUCT_NAME: "$(DICTATION_EXECUTABLE_NAME)"
         WRAPPER_NAME: "$(DICTATION_EXECUTABLE_NAME).app"

@@ -8,15 +8,34 @@ Fluid Speech Mini supports English and Fluid Speech Pro supports 25 languages. B
 recognizer with the FluidVoice Core ML packages. Their speed figures come from FluidVoice’s M5 Max
 recordings (one minute for Mini, 16.6 minutes for Pro). Mini’s clean-speech error figure comes from
 LibriSpeech test-clean. Pro has no comparable clean-speech figure in the picker.
-Parakeet Ultra is the default. The Speech recognition page lists models under On this Mac and
-Available to download, with size, speed, errors per 100 words and live preview in aligned columns.
+Parakeet Ultra is the default. In the Speech tab, All models expands On this Mac and Available
+to show size, speed, errors per 100 words and live preview in aligned columns.
 The Live column marks every model except Cohere Q8, which shows text only after you stop. Any language or
 English only filters the list, and Sort orders it by Recommended, Fewest errors, Fastest or Smallest,
-with unmeasured models last. Benchmark figures are external measurements, with their sources in the
-row help, and hovering over a description shows the supported languages. Parakeet V2 and Qwen 1.7B
-stay behind Show more until one is downloaded or in use. Click a downloaded row, or Apple Dictation,
-to use it. Each downloaded row's ··· menu has Show in Finder and Remove…, which asks in the list
-before deleting and stays disabled for the model in use.
+with unmeasured models last. Hover over a figure to see its source or over a description to see the
+supported languages. Tinycast measured TinyASR locally. Other figures come from external benchmarks.
+The expanded list includes Parakeet V2 and Qwen 1.7B. Click a downloaded row, or Apple Dictation,
+to use it. Each downloaded speech model's ··· menu offers Show in Finder. Inactive models also
+offer Remove Download, which asks for confirmation in the list.
+
+TinyASR INT4 (34 MB including Silero voice detection) and whisper.blood base.en (148 MB)
+accept English speech. Both support rolling previews. TinyASR uses the English setting of
+the en-es-it-pt pack, four CPU threads and beam width 16. It leaves paragraph formatting to
+Tinycast. The helper keeps the loaded model until the normal idle timeout or a model switch.
+
+With the model loaded, Tinycast's TinyASR recognizer ran at 123× real time on an Apple M5 Pro.
+The median of three shuffled passes was 13.83 seconds for 28 minutes 23 seconds of audio.
+Each pass covered the same LibriSpeech test-clean sample of 39 short clips and five longer
+recordings assembled from clips grouped by speaker. All three passes produced the same normalized text.
+Using Whisper's English text normalizer, we counted 249 word edits across 4,426 reference words
+(5.6 errors per 100 words). The timer covered recognition, including voice detection and decoding.
+It excluded audio loading, model startup and cleanup.
+
+whisper.blood v2 uses Metal with the standard base.en weights. The helper starts
+`TinycastWhisper` in serve mode and sends a little-endian UInt32 sample count followed by
+16-bit mono PCM at 16 kHz. The child reads the samples directly into a Metal buffer and exits
+when the pipe closes. No recording file is created. The catalog cites the upstream stock
+chunked benchmark for whisper.blood.
 
 tstt Tiny (14 MB) and Accurate (117 MB) recognize English locally on the CPU. Tiny uses NVIDIA
 Conformer CTC Small and returns lowercase text. Accurate uses Parakeet TDT-CTC 110M with the TDT
@@ -174,19 +193,24 @@ models use CPU/Neural Engine.
   separately opt-in and shows recent words beside the pill. Apple Dictation streams audio to one
   recognition session and displays partial results as they arrive. Stopping flushes the remaining
   audio and finalizes that session. If the stream fails, the full recording is still available for
-  a fresh Apple Dictation pass. Parakeet, tstt, Nano and Qwen use overlapping five-second audio windows.
-  Parakeet Ultra, Nano and both tstt models check the first 700 ms for speech above the background level.
-  Ultra and Nano look for 300 ms of speech and both tstt models look for 360 ms. If there's too little
-  speech, Ultra and Nano check again around 900 ms, tstt Accurate at 950 ms and tstt Tiny at 1 second.
-  An early preview needs at least two whitespace-separated words. For a shorter result or
-  uncertain audio, Nano retries around 1.05 seconds and Ultra and both tstt models around 1.15 seconds.
-  At that point a single word can appear. Stopping always bypasses this wait.
-  After startup, Nano, tstt and Parakeet space requests at least 350 ms apart and Qwen uses 500 ms.
-  Only one request runs at a time.
-  A request is skipped when the audio since the previous one stays near the recording's noise floor
-  and a request has already covered the end of speech. After three unchanged results the interval
-  doubles, and after six it triples, until the text changes. Five-second windows stay because
-  the decoders' cost grows with the audio.
+  a fresh Apple Dictation pass. Models using `ParakeetRecognizer`, including Fluid Speech, send all
+  audio since a fixed starting point. After 10 seconds the starting point moves to the next pause of
+  at least 600 ms, or to the quietest moment once 14 seconds have built up. The recognizer pads each
+  request to 15 seconds. When an accepted segment begins at the same sample as the preview, its
+  transcript closes both windows. Other local previews use overlapping five-second audio windows.
+  TinyASR and whisper.blood use the same timing as tstt Accurate.
+  Ultra looks for 200 ms of speech after 400 ms, then checks every 100 ms until 900 ms. An empty
+  result retries at the next check. A single word can appear immediately.
+  Nano and both tstt models first check at 700 ms. Nano looks for 300 ms of speech and the tstt models
+  look for 360 ms. If there's too little speech, Nano checks again around 900 ms, tstt Accurate at
+  950 ms and tstt Tiny at 1 second. Their early preview needs at least two whitespace-separated
+  words. For a shorter result or uncertain audio, Nano retries around 1.05 seconds and both tstt
+  models around 1.15 seconds. At that point a single word can appear. Stopping always bypasses this wait.
+  Ultra follows its first result after 200 ms. It requests another preview after 275 ms for a
+  changing guess or 350 ms for settled or repeated text. Three repeats extend that to 700 ms.
+  Other local models use 350 ms (500 ms for Qwen), doubling after three repeats and tripling
+  after six. Only one request runs at a time. A quiet window needs no new request once the last
+  one covered the end of speech. See the [Ultra replay results](../benchmarks/dictation-preview-m5-pro.md).
   For Parakeet, tstt, Nano and Qwen, the recognition loop also looks for a pause of at least 600 milliseconds
   from 10 seconds into each segment. A pause is quiet relative to the tenth-percentile frame level
   of the last 30 seconds, never below the original absolute threshold. Without a pause by 30 seconds,
@@ -199,16 +223,25 @@ models use CPU/Neural Engine.
   bounded capture until this check finishes.
   A preview error hides stale text and retries after 1.5 seconds. Three consecutive failures end
   the preview loop; the full recording remains available for final transcription.
-  After four seconds without new preview text, the card fades out while the recording pill stays visible.
-  Its text and width are retained, and a new transcript update fades it back in. Empty or repeated
-  recognition results do not restart this timer. Finishing or cancelling recording cancels the timer.
+  The card stays visible until recording ends, including during long pauses.
   Transcript animation defaults to on and follows global animations and Reduce Motion.
-  New words appear in blue and settle to the indicator’s normal text color over 700 ms.
-  When recognition changes a word, its replacement crossfades in place over 160 ms.
+  In local previews, blue words are tentative. The dictionary compiles once per recording and
+  applies to partial text before comparison. Final recognition and cleanup still use raw model output.
+  `DictationPreviewStabilizer` settles words on two matching updates with a following word. An
+  unfinished last word waits for three matches or a pause. If only the last blue word changes
+  after a settled prefix, the display keeps its previous spelling for one more recognition update.
+  New speech, word completions and pauses show the latest result immediately. The delay only affects
+  the display. Recognition and scheduling use the latest guess. A single shorter result cannot delete
+  a settled ending. Three matching results can correct it. Sentence-ending punctuation returns
+  on a pause. Colors stay when animation is off. Apple Dictation supplies its own partial results.
+  New words fade in blue over 120 ms and settle over 250 ms. A changed guess crossfades in place over
+  100 ms and a corrected settled word over 160 ms. Capitalization and punctuation change without animation.
   Words shared by both transcripts keep their color and any fade already in progress.
+  The preview never affects the pasted text.
   The read-only preview has no caret. On stop, the visible card folds toward the pill over 320 ms.
-  After a 100 ms pause, the pill shows the processing ring and final cleanup can proceed.
-  Audio capture stops immediately and final speech recognition can run while the card folds.
+  After a 100 ms pause, the pill shows the processing ring. Capture stops immediately.
+  Recognition, cleanup and text delivery run independently of the animation. If delivery
+  finishes early, the pill waits for the fold and pause to finish before it collapses.
   A hidden or disabled preview skips the fold and pause. Reduce Motion skips both animations.
   After delivery the pill collapses to the idle bar's position over 300 ms. At the top edge it
   contracts upward, at the bottom it contracts downward, and halfway up either side it stays
@@ -216,7 +249,7 @@ models use CPU/Neural Engine.
   Spoken take-backs remain visible during recording. Final cleanup determines the text to paste.
   The viewport follows the newest text and grows to a maximum width of 410 points during a recording.
   By default it scrolls along one line. Two-line mode shows the newest two lines.
-  Overlapping audio windows use bounded word alignment to retain recent words and apply recognition
+  For models with overlapping audio windows, bounded word alignment is used to retain recent words and apply recognition
   revisions. Uncertain overlaps replace the recent preview rather than append possible duplicates.
   Preview history is limited to 100 words. Reduce Motion or turning off transcript animation in
   settings.json displays updates immediately.
@@ -265,11 +298,17 @@ models use CPU/Neural Engine.
   speaker playback can reach the microphone.
 - The microphone, waveform, permissions and insertion stay in Tinycast. For Parakeet and Qwen,
   model loading, audio features and decoding run in `Tinycast Dictation` (`Tinycast Dev Dictation` in Debug). The helper
-  starts loading the selected model alongside microphone setup. If the user stops before it is ready,
+  loads Parakeet's four Core ML models in parallel. When dictation uses Ultra, Tinycast starts
+  loading it after launch, selection or download, unless release is set to After each dictation.
+  If the user hasn't started recording, the helper runs a quarter second of silence to warm up.
+  Other models and evicted models start loading alongside microphone setup. Local preview and segment requests
+  wait for that load before taking an audio snapshot. If the user stops before it is ready,
   the transcription waits for the same load before sending the buffered audio. A failed preload
   leaves the audio available for a regular transcription request. Every model has up to three
-  minutes to load, because a first Core ML compilation can take longer than a minute. Once it is
-  ready, transcription uses the normal timeout. Capture start, model loads and each preview,
+  minutes to load, because a first Core ML compilation can take longer than a minute. Ultra can
+  reuse the last preview with its pause timings only in the same recording when the final samples
+  and language match exactly. Once the model is ready, transcription uses the normal timeout.
+  Capture start, model loads and each preview,
   segment and final transcription emit `com.tinycast.perf` signpost intervals for Instruments. Main-app state never retains Core ML models.
   The helper is an embedded accessory app with no bundled icon, Dock item or windows.
   The 1.3 MB compiled currency pattern is dropped when a dictation ends and rebuilt in about 10 ms by
@@ -338,13 +377,14 @@ punctuation, changes of mind, autocorrect, shifted insertions, abandoned edits, 
 detection, session timing, insertion anchor and store, with a fixture vocabulary. Hidden-editor checks in
 `dictation-field-test` also cover learning across dictations, persistence, candidate corroboration,
 manual-entry priority and correction watcher teardown. These fixtures do not activate windows,
-record audio or write to the shared clipboard. `dictation-inference-test` checks score selection,
+record audio or write to the shared clipboard. `dictation-preview-test` checks how preview words settle,
+corrections, punctuation and preview window cuts. `dictation-inference-test` checks score selection,
 byte BPE, Fourier/mel features, listening bands, audio partitioning, pause cuts, preview pacing,
 Cohere's mel features against a scalar reference and its repetition ban without downloading a model. `dictation-worker-test`
 exercises framed IPC, worker reuse/switching, removal, cancellation, dropped previews and segments
 that keep the helper, and broken pipes with a fixture.
 An in-process URLProtocol fixture checks byte progress before the first file completes, combined
-progress and atomic installation for Parakeet, Qwen and Nano, rejection of truncated tstt weights,
+progress and atomic installation for Parakeet, Qwen and Nano, rejection of truncated tstt, TinyASR and Whisper weights,
 cancellation, stale staging cleanup
 and competing downloads on shared or independent cache roots, without sockets or timed waits.
 
@@ -450,7 +490,8 @@ S1-mini by Superwhisper for dictation with paragraph breaks. Each Q4_K_M downloa
 file in the shared caches, pinned to a repository revision and checked against its SHA-256 digest. The app
 bundles a pinned, statically linked llama.cpp server under `Contents/Helpers/TinycastCleanup`.
 It binds only to authenticated loopback, disables its web UI and logs, and performs no remote
-inference. Downloads alone use the network. The S1 models run with an 8-bit KV cache and flash
+inference. While the user speaks, Tinycast checks that the local server is ready. Downloads alone
+use the network. The S1 models run with an 8-bit KV cache and flash
 attention, which gives the same output as f16 with about 200 MB less memory. Emberon-2's cache is
 small enough to stay at f16. The local models are intended for English. Smart cleanup
 with a local model preserves other languages. Smart cleanup processes long recordings in sections
@@ -474,12 +515,21 @@ Emberon-2 uses Promethic Labs' cleanup prompt and the transcript without an S1 c
 When Emberon-2 is selected, After dictation and manual transforms use S1-mini. With an automatic
 transform, S1-mini also takes the Smart cleanup instructions, so the recording loads one model. Emberon-2 can't follow transform instructions, and loading both would mean two
 servers or a cold start between key release and paste. When a recording will use Smart cleanup or an
-automatic transform, Tinycast starts loading the engine that recording will use at recording start. The local helper stays available through the recording
-and exits when the recording and its cleanup or transform finish. Cancelling a recording releases
-its helper too. Standalone previews and manual transforms keep a one-minute idle grace period.
+automatic transform, Tinycast starts loading the engine when recording begins. With local speech
+and S1-mini Smart cleanup, the server follows the speech model's idle release setting. Choosing
+Never also prepares S1-mini after launch, selection or download. Memory pressure can release
+idle helpers. Other local language model servers exit when the recording and its cleanup or
+transform finish. Standalone previews and manual transforms keep a one-minute idle grace period.
 The helper also stops on request errors, disabling dictation, changing engines, or quitting.
 Tinycast releases its Apple Intelligence session after use.
 macOS manages the shared Apple Intelligence model's memory.
+
+For short Ultra recordings, S1-mini can clean a settled preview during a pause. The coordinator
+keeps one candidate for the recording and reuses it only when the final cleanup input matches
+byte for byte. Simple English sentences of two to twelve words can skip the model. The check
+excludes common spoken punctuation commands, repeated words, protected values, negations,
+literal text and take-backs. S1-mini starts each request with a fresh prompt cache.
+Neither shortcut applies to automatic transforms. Final layout and spelling corrections still run.
 
 Raw recording buffers are released as soon as recognition returns, before cleanup and insertion.
 Each cleanup operation and model download creates its own ephemeral network session and invalidates it
@@ -526,23 +576,35 @@ requirements as placeholders. It generates a prompt instead of executing the dic
 
 ## Settings organization
 
-The Dictation overview shows Push to talk and Hands-free under Recording. More shortcuts
+The microphone picker sits directly below Enable Dictation. Recording lists Push to talk and Hands-free. More shortcuts
 opens Paste last transcript, Undo last dictation and the launcher commands. Voice & text
-shows the speech model, microphone, cleanup mode, indicator style, dictionary size and
+shows the speech model and cleanup mode together on the right, plus the indicator style, dictionary size and
 default transform. Indicator & feedback shows the listening indicator beside the style name.
 Dictation History opens the retention setting and saved transcripts.
 Settings groups transcripts by day, four per page. Search by text, date or app, or filter
 by app. Long transcripts expand in place. Before cleanup shows the original when available.
 
 Indicator & feedback places Live transcript preview and Two-line live preview directly above
-the indicator preview. Speech & cleanup has three tabs. Speech groups the microphone and
-language settings with the recognizer. Change opens a searchable five-model picker with download
-status and access to the full model catalog. Cleanup shows an English example and accepts
-a custom transcript. Smart shows the cleanup model below Text cleanup.
-Change opens a searchable list of local models and Apple Intelligence. The paragraph
+the indicator preview. Speech & cleanup has three tabs. Speech groups the language setting
+with the recognizer. Cleanup shows an English example and accepts
+a custom transcript. Smart shows the cleanup model below Text cleanup. The paragraph
 setting sits above the preview. Hex also shows the active-window toggle there.
 Apps groups formatting and app overrides.
 The app selection is shared with the custom preview.
+
+Speech and Smart cleanup show their models directly in the settings form. On this Mac includes
+installed models and the built-in Apple option. Available lists the remaining quick picks.
+Speech also includes the selected model and any download in progress, even when the model
+normally appears only in the full catalog. All models sits beside Available and changes to
+Show fewer when the list expands. Settings search expands the catalog in place for speech
+model and memory results. After dictation
+shows the cleanup list when automatic transforms are on and Smart cleanup is off.
+
+Get downloads a model. The ring shows progress and its stop button cancels that download.
+Leaving the list lets the transfer continue. When the download finishes, Tinycast selects
+the model if the list is still open and the user hasn't picked another model. Remove Download
+appears only for inactive downloads and asks for confirmation inline. The Recommended badges
+for Parakeet Ultra and Hex v3.1 leave existing choices and defaults unchanged.
 
 Settings search opens the page or tab containing its target. The window Back and Forward buttons include these detail pages
 in their history, including the transform editor, and restore the page visited before switching

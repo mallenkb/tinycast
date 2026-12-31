@@ -1,0 +1,56 @@
+--- a/src/main.blood
++++ b/src/main.blood
+@@ -147,4 +147,3 @@
+ 
+-/// `serve MODEL [--trim]`: one WAV path per line on stdin, one `ok<TAB>text` or `err<TAB>message` line on
+-/// stdout each. The model, the pipelines, and the caches stay loaded between requests.
++/// Tinycast sends 16 kHz PCM over stdin so recordings never need a file.
+ priv fn serve(path: str, trim: bool) needs { GpuSys, std.sys.Stdio } fails { GpuError } {
+@@ -155,10 +154,10 @@
+     let dc = Decoder.open_batch(g, m, l, en, MAX_BATCH)?
+-    let input = std.io.StdinLineReader.new(std.io.Options {})
+     out("ready\n")?
+     loop {
+-        let next = try { input.next_line()? } catch { _ => fail GpuError { message: "stdin: not a readable line" } }
+-        let .Some(file) = next else { return }
+         let reply: Vec<u8> = []
+         try {
+-            let w = Wav.open(g, file)?
++            let bytes: u64 = 0
++            let buf = g.map_file("-", mut bytes)?
++            if bytes == 0 { return }
++            let w = Wav { buf: buf, data_off: 0, n_samples: (bytes / 2).to_u32() }
+             // Only Mel.run reads the samples, and no command buffer is left running when it returns or fails.
+--- a/src/metal_bridge.m
++++ b/src/metal_bridge.m
+@@ -59,4 +59,30 @@
+ }
++static bool read_audio(void *buffer, size_t count) {
++    uint8_t *p = buffer;
++    while (count) {
++        ssize_t n = read(STDIN_FILENO, p, count);
++        if (n < 0 && errno == EINTR) continue;
++        if (n <= 0) return false;
++        p += n;
++        count -= (size_t)n;
++    }
++    return true;
++}
++
+ int32_t wb_map_file(uint64_t dev, const uint8_t *path, size_t path_len, uint64_t *out_buf, uint64_t *out_file_len) {
+     @autoreleasepool {
++        if (path_len == 1 && path[0] == '-') {
++            uint32_t count;
++            *out_buf = *out_file_len = 0;
++            if (!read_audio(&count, sizeof count) || !count) return 0;
++            if (count > 16000 * 60 * 10) return wb_fail("invalid audio length");
++            size_t bytes = count * sizeof(int16_t);
++            id<MTLBuffer> b = [WB_OBJ(id<MTLDevice>, dev) newBufferWithLength:bytes
++                options:MTLResourceStorageModeShared];
++            if (!b) return wb_fail("cannot allocate audio buffer");
++            if (!read_audio(b.contents, bytes)) return 0;
++            *out_buf = wb_keep(b);
++            *out_file_len = bytes;
++            return 0;
++        }
+         char p[4096];

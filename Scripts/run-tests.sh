@@ -491,6 +491,7 @@ run dictation-field-test   Tinycast/Features/Dictation/Model/DictationAppOverrid
                            Tinycast/Features/Dictation/Model/DictationLanguage.swift \
                            Tinycast/Features/Dictation/Model/DictationMode.swift \
                            Tinycast/Features/Dictation/Model/DictationPreviewSequence.swift \
+                           Tinycast/Features/Dictation/Model/DictationPreviewStabilizer.swift \
                            Tinycast/Features/Dictation/Model/DictationPausePolicy.swift \
                            Tinycast/Features/Dictation/Model/DictationPreviewPacing.swift \
                            Tinycast/Features/Dictation/Model/DictationAudioChunks.swift \
@@ -518,6 +519,12 @@ run index -O dictation-performance Tinycast/Platform/ProcessExit.swift \
                            Tinycast/Features/Dictation/Model/DictationModel.swift \
                            Tinycast/Features/Dictation/Model/DictationRecognition.swift \
                            Tinycast/Features/Dictation/Service/DictationWire.swift
+run dictation-preview-test Tinycast/Features/Dictation/Model/DictationPreviewStabilizer.swift \
+                           Tinycast/Features/Dictation/Model/DictationPreviewSequence.swift \
+                           Tinycast/Features/Dictation/Model/DictationCorrection.swift \
+                           Tinycast/Features/Dictation/Model/DictationCorrectionPolicy.swift \
+                           Tinycast/Features/Dictation/Model/DictationPausePolicy.swift \
+                           Tinycast/Features/Dictation/Model/DictationAudioChunks.swift
 run dictation-inference-test Tinycast/Features/Dictation/Model/DictationAudioChunks.swift \
     Tinycast/Features/Dictation/Service/DictationSpectrum.swift \
     Tinycast/Features/Dictation/Helper/DictationTensor.swift Tinycast/Features/Dictation/Helper/DictationTokenizer.swift \

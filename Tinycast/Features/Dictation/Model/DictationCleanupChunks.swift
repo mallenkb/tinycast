@@ -96,6 +96,19 @@ struct DictationCleanupChunks {
         text.firstMatch(of: protectedValuePattern) != nil
     }
 
+    static func isSimpleSentence(_ text: String) -> Bool {
+        guard text.utf8.count <= 120,
+            text.wholeMatch(of: /[A-Z][a-z]*(?:['’][a-z]+)?(?: (?:[a-z]+|I)(?:['’][a-z]+)?){1,11}[.!?]/) != nil,
+            !hasProtectedValue(text[...]), text.firstMatch(of: negationPattern) == nil
+        else { return false }
+        let words = text.dropLast().lowercased().split(separator: " ")
+        let commands: Set<Substring> = [
+            "comma", "period", "question", "exclamation", "colon", "semicolon", "paragraph", "line",
+            "bullet", "dash", "quote", "slash", "bracket", "dot", "underscore", "list", "um", "uh"
+        ]
+        return Set(words).count == words.count && commands.isDisjoint(with: words)
+    }
+
     static func acceptsSmartEdit(_ output: String, source: String) -> Bool {
         guard !output.isEmpty, !hasProtectedValue(output[...]) else { return false }
         guard source.matches(of: negationPattern).count == output.matches(of: negationPattern).count

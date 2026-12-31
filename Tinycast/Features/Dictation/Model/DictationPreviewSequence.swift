@@ -17,14 +17,14 @@ enum DictationPreviewSequence {
         var edits = 0
     }
 
-    static func merge(_ previous: String, _ incoming: String) -> String {
+    static func merge(_ previous: String, _ incoming: String) -> (text: String, discarded: Int) {
         let old = previous.split(whereSeparator: \.isWhitespace).map(String.init)
         let new = incoming.split(whereSeparator: \.isWhitespace).map(String.init)
-        guard !new.isEmpty else { return previous }
+        guard !new.isEmpty else { return (previous, 0) }
         guard !old.isEmpty else { return bounded(new) }
         let lhs = old.map(normalized)
         let rhs = new.map(normalized)
-        if rhs.count <= lhs.count, Array(lhs.suffix(rhs.count)) == rhs { return previous }
+        if rhs.count <= lhs.count, Array(lhs.suffix(rhs.count)) == rhs { return (previous, 0) }
         if lhs.count <= rhs.count, Array(rhs.prefix(lhs.count)) == lhs { return bounded(new) }
         var row = (0...rhs.count).map { Cell(score: -2 * $0, edits: $0) }
         for i in lhs.indices {
@@ -47,8 +47,9 @@ enum DictationPreviewSequence {
         }
         let candidates = row.dropFirst().filter { $0.matches >= 2 && $0.matches >= 2 * $0.edits }
         guard let overlap = candidates.max(by: { $0.score < $1.score }) else {
-            // An uncertain overlap replaces the recent preview instead of duplicating spoken words.
-            return bounded(new)
+            // A disjoint window starts a fresh history when the old audio has rolled away.
+            let result = bounded(new)
+            return (result.text, old.count)
         }
         return bounded(Array(old.prefix(overlap.start)) + new)
     }
@@ -109,7 +110,7 @@ enum DictationPreviewSequence {
     }
 
     static func wordEdits(from old: [Substring], to new: [Substring]) -> [WordEdit] {
-        let diff = new.difference(from: old)
+        let diff = new.difference(from: old) { $0.caseInsensitiveCompare($1) == .orderedSame }
         var removed: Set<Int> = []
         var inserted: Set<Int> = []
         for change in diff {
@@ -143,7 +144,8 @@ enum DictationPreviewSequence {
         word.lowercased().trimmingCharacters(in: .punctuationCharacters)
     }
 
-    private static func bounded(_ words: [String]) -> String {
-        words.suffix(100).joined(separator: " ")
+    private static func bounded(_ words: [String]) -> (text: String, discarded: Int) {
+        let recent = words.suffix(DictationPreviewStabilizer.maximumWords)
+        return (recent.joined(separator: " "), words.count - recent.count)
     }
 }

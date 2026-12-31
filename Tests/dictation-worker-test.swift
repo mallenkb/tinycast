@@ -252,12 +252,12 @@ struct DictationWorkerTest {
             let directory = root.appending(path: model.folderName)
             precondition(model.requiredFiles.allSatisfy { manager.fileExists(atPath: directory.appending(path: $0).path) })
         }
-        for model in [DictationModel.tsttTiny, .tsttAccurate] {
+        for model in [DictationModel.tsttTiny, .tsttAccurate, .tinyASR, .whisperBase] {
             do {
                 try await DictationModelDownloader.download(
                     model, destination: root.appending(path: model.folderName),
                     baseURL: base, protocolClasses: [DownloadFixture.self])
-                fatalError("Truncated tstt weights installed")
+                fatalError("Truncated model weights installed")
             } catch let error as URLError where error.code == .badServerResponse {}
         }
         DownloadFixture.state.withLock { $0.corrupt = true }
