@@ -63,6 +63,8 @@ Version 0.1.42 adds Quick Look to Clipboard History with ⌘Y. Settings runs in 
 process that exits when you close the window. This is the first Apple silicon-only release.
 Version 0.1.43 adds equal-width date fields and an inline calendar for custom Network Monitor usage ranges.
 GitHub Actions now provides fork-specific build checks and a manual signed release workflow.
+Version 0.1.44 adds TinyASR and whisper.blood, faster live dictation previews, inline model selection
+and multi-file dragging from Clipboard History.
 
 How a build reaches a user. The local development loop is in [development.md](development.md);
 the signing identity itself is in [signing.md](signing.md).
