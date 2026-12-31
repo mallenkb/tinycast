@@ -124,6 +124,11 @@ struct RelaunchTests {
 @MainActor
 final class AppCore {
     static let shared = AppCore()
+    struct NetworkMonitor {
+        func shutdown() async {}
+    }
+
+    let networkMonitor = NetworkMonitor()
     let activationPolicy = ActivationPolicy()
     let settings = RelaunchSettings()
     let fileImageContentIndexer = RelaunchImageContentIndexer()

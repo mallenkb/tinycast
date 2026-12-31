@@ -32,6 +32,9 @@ struct HotKeyDispatchTest {
         manager.routes = HotKeyRoutes(
             togglePalette: { palette += 1 }, dictationHoldPressed: { presses += 1 },
             dictationHoldReleased: { releases += 1 }, dictationHoldCancelled: { cancellations += 1 })
+        manager.start(
+            routes: manager.routes, customCommandIDs: [], quicklinkIDs: [], windowLayoutIDs: [],
+            windowRoomIDs: [], customWindowSizeIDs: [], quickActionIDs: [])
         manager.dictationEnabled = true
         let chord = KeyShortcut.hyperChord(includesShift: includesShift)
         let hyper = KeyShortcut(

@@ -135,6 +135,7 @@ extension SettingsBackup.SettingsData {
         }
         if let enabled = s.networkMonitorEnabled {
             settings.networkMonitorEnabled = enabled
+            count += 1
         }
         if let show = s.showInMenuBar {
             settings.showInMenuBar = show

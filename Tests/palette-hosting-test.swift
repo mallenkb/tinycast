@@ -15,7 +15,7 @@ final class PaletteState {
 }
 
 enum PaletteMode {
-    case launcher
+    case launcher, clipboard
     var isNativeEditor: Bool { false }
 }
 

@@ -79,7 +79,8 @@ struct DictationPreviewTest {
         shows(stabilizer, "open Tinycast now please", "", "Three matching updates correct a settled word")
 
         var blip = DictationPreviewStabilizer()
-        for text in ["send it to Ana", "send it to Ana", "send it to Anna today", "send it to Ana today"] {
+        for text in ["send it to Ana", "send it to Ana", "send it to Ana",
+                     "send it to Anna today", "send it to Ana today"] {
             blip.receive(text)
         }
         expect(blip.preview.settled.hasPrefix("send it to Ana"), "One stray update leaves settled words alone")

@@ -416,7 +416,7 @@ struct DictationFieldTest {
         fixture.coordinator.accept()
         try await wait { fixture.models.pending != nil }
         fixture.models.finish("Already transcribed")
-        try await wait { !fixture.panel.isVisible }
+        try await wait { fixture.panel.releasedForDelivery }
         expect(fixture.coordinator.field?.isTranscribing == true, "Queued insertion retains its session")
 
         if closing {
@@ -851,7 +851,8 @@ final class DictationPanelController {
     func showPreview(_ preview: DictationPreviewStabilizer.Preview, twoLines: Bool) { state.transcript = preview.text }
     func hidePreview() {}
     func showIdle(style: DictationIndicatorStyle) { isVisible = true }
-    func releaseForDelivery() {}
+    private(set) var releasedForDelivery = false
+    func releaseForDelivery() { releasedForDelivery = true }
     func collapsePill(onDismiss: @escaping @MainActor () -> Void) { onDismiss() }
     func applyTextVisibility() {}
     func showTranscribing() {}

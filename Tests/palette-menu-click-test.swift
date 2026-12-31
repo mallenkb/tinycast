@@ -16,7 +16,7 @@ final class PaletteState {
 }
 
 enum PaletteMode {
-    case launcher, quicklinkEditor
+    case launcher, clipboard, quicklinkEditor
     var isNativeEditor: Bool { self == .quicklinkEditor }
 }
 
@@ -70,8 +70,7 @@ struct PaletteMenuClickTests {
         let view = PressView(frame: panel.contentView?.bounds ?? .zero)
         panel.contentView = view
         panel.setFrameOrigin(CGPoint(x: -10000, y: -10000))
-        panel.orderFront(nil)
-        panel.becomeKey()
+        panel.orderBack(nil)
         panel.displayIfNeeded()
         defer { panel.orderOut(nil) }
 

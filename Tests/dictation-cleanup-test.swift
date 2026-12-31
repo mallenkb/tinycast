@@ -7,8 +7,9 @@ struct DictationCleanupTest {
     }
 
     static func main() async throws {
-        precondition(DictationCleanupChunks.isSimpleSentence("Please send the report tomorrow."))
-        for source in ["um send it", "Yes yes.", "Pay five dollars.", "New paragraph.", "I cannot go.",
+        precondition(DictationCleanupChunks.isSimpleSentence("Please send the report."))
+        for source in ["Please send the report tomorrow.", "um send it", "Yes yes.", "Pay five dollars.",
+                       "New paragraph.", "I cannot go.",
                        "Use API keys.", "Call me at 9.", "First sentence. Another one."] {
             precondition(!DictationCleanupChunks.isSimpleSentence(source))
         }
